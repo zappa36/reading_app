@@ -18,12 +18,16 @@ You need [Node.js](https://nodejs.org) 22 or newer and an ElevenLabs API key.
 
 For each sentence she reads aloud, the same recording goes to:
 
-- **Scribe with hints**: ElevenLabs Scribe (`scribe_v3`), German, Italian as a
-  second language, with the sentence's words as key terms.
+- **Scribe with hints**: ElevenLabs Scribe (`scribe_v3`), in the page's language,
+  with Italian as a second language and the sentence's words as key terms.
 - **Scribe, no hints**: the same without key terms. If only the hinted score is
   high, the hints are covering up misread words.
-- **Browser**: Chrome's built-in recognition (de-DE). Chrome sends this audio
+- **Browser**: Chrome's built-in recognition (de-DE or en-US). Chrome sends this audio
   to Google.
+
+A **Deutsch / English** switch at the top changes the sentences and the language both
+services listen for. The English sentences are translations of the German ones, so a
+parent who doesn't read German can try the page.
 
 Plus a **loudness timer** (no AI) that counts how long someone spoke, which is the cheap
 "she has read" check planned for version 1.
@@ -34,7 +38,7 @@ are listed in a table with a CSV export.
 
 ## Change the sentences
 
-Edit [`lib/sentences.ts`](lib/sentences.ts). The expected reading speed, the
+Edit [`lib/sentences.ts`](lib/sentences.ts) (German and English lists). The expected reading speed, the
 pass share for the "has read" check and the pause length are set there too.
 
 ## Privacy

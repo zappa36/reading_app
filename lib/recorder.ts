@@ -2,7 +2,7 @@
 //  1. MediaRecorder, for the audio sent to Scribe and for playback,
 //  2. a loudness timer that counts the seconds someone is speaking
 //     (the cheap "she has read" check for version 1, no AI involved),
-//  3. the browser's built-in speech recognition (de-DE), as a comparison.
+//  3. the browser's built-in speech recognition, as a comparison.
 // Note: Chrome sends audio for its built-in recognition to Google's servers.
 
 import type { BrowserResult } from "./compare";
@@ -51,6 +51,7 @@ export type Recording = {
 
 export async function startRecording(
   onTick: (level: number, elapsedSeconds: number) => void,
+  browserLang: string, // e.g. "de-DE"
 ): Promise<Recording> {
   // Created before any await, while the click still counts as a user gesture.
   const ctx = new AudioContext();
@@ -112,7 +113,7 @@ export async function startRecording(
   if (Ctor) {
     try {
       recognition = new Ctor();
-      recognition.lang = "de-DE";
+      recognition.lang = browserLang;
       recognition.continuous = true;
       recognition.interimResults = true; // keeps unfinished text if she stops mid-phrase
       recognition.maxAlternatives = 1;

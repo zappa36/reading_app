@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SENTENCES, SETTINGS } from "@/lib/sentences";
+import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import {
   analyse,
   keytermsFor,
@@ -32,10 +32,15 @@ function yesNo(b: boolean | null): string {
   return b == null ? "–" : b ? "yes" : "no";
 }
 
-async function transcribe(audio: Blob, keyterms: string[]): Promise<ScribeResult> {
+async function transcribe(
+  audio: Blob,
+  keyterms: string[],
+  language: Language,
+): Promise<ScribeResult> {
   const ext = audio.type.includes("mp4") ? "mp4" : audio.type.includes("ogg") ? "ogg" : "webm";
   const body = new FormData();
   body.append("audio", audio, `recording.${ext}`);
+  body.append("language", language);
   keyterms.forEach((k) => body.append("keyterms", k));
   try {
     const res = await fetch("/api/transcribe", { method: "POST", body });
@@ -49,6 +54,7 @@ async function transcribe(audio: Blob, keyterms: string[]): Promise<ScribeResult
 
 export default function SpeechTestPage() {
   const attempts = useSyncExternalStore(subscribe, getAttempts, getServerAttempts);
+  const [language, setLanguage] = useState<Language>("de");
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("idle");
   const [level, setLevel] = useState(0);
@@ -58,6 +64,7 @@ export default function SpeechTestPage() {
   const [playback, setPlayback] = useState<{ id: string; url: string } | null>(null);
   const recordingRef = useRef<Recording | null>(null);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sentences = LANGUAGES[language].sentences;
 
   useEffect(() => () => recordingRef.current?.cancel(), []);
 
@@ -68,7 +75,7 @@ export default function SpeechTestPage() {
       recordingRef.current = await startRecording((lvl, secs) => {
         setLevel(lvl);
         setElapsed(secs);
-      });
+      }, LANGUAGES[language].browserLang);
     } catch {
       setError("Could not use the microphone. Allow microphone access in the browser and try again.");
       return;
@@ -86,16 +93,17 @@ export default function SpeechTestPage() {
     setLevel(0);
 
     const result = await rec.stop();
-    const sentence = SENTENCES[index];
+    const sentence = sentences[index];
     const [scribeHints, scribePlain] = await Promise.all([
-      transcribe(result.audio, keytermsFor(sentence)),
-      transcribe(result.audio, []),
+      transcribe(result.audio, keytermsFor(sentence), language),
+      transcribe(result.audio, [], language),
     ]);
 
     const previous = getAttempts();
     const attempt: Attempt = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
+      language,
       sentenceIndex: index,
       sentence,
       note: previous.length ? previous[previous.length - 1].note : "",
@@ -116,7 +124,7 @@ export default function SpeechTestPage() {
 
   function exportCsv() {
     const header = [
-      "attempt", "time", "sentence_no", "sentence", "note", "recording_s",
+      "attempt", "time", "language", "sentence_no", "sentence", "note", "recording_s",
       "scribe_hints_pct", "scribe_plain_pct", "browser_pct",
       "reading_s", "wpm", "pauses_over_1s", "pause_details",
       "expected_s", "spoke_scribe_s", "spoke_loudness_s",
@@ -126,7 +134,7 @@ export default function SpeechTestPage() {
     const rows = attempts.map((a, i) => {
       const r = analyse(a, SETTINGS);
       return [
-        i + 1, new Date(a.createdAt).toLocaleString(), a.sentenceIndex + 1, a.sentence, a.note,
+        i + 1, new Date(a.createdAt).toLocaleString(), a.language, a.sentenceIndex + 1, a.sentence, a.note,
         fmt(a.recordingSeconds),
         r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
         fmt(r.timing?.readingSeconds), fmt(r.timing?.wpm, 0), r.timing?.pauses.length ?? "",
@@ -162,26 +170,44 @@ export default function SpeechTestPage() {
       <header className="top">
         <h1>Speech test</h1>
         <p className="muted">
-          She reads the sentence aloud. Scribe (twice: with and without the sentence&apos;s words as
-          hints) and the browser&apos;s own recognition show what they heard.
+          Read the sentence aloud. Scribe (twice: with and without the sentence&apos;s words as
+          hints) and the browser&apos;s own recognition show what they heard. Switch to English to
+          try it yourself.
         </p>
       </header>
 
       <section className="card reader">
+        <div className="langs" role="group" aria-label="Language">
+          {(Object.keys(LANGUAGES) as Language[]).map((l) => (
+            <button
+              key={l}
+              className={l === language ? "on" : ""}
+              aria-pressed={l === language}
+              disabled={busy}
+              onClick={() => {
+                setLanguage(l);
+                setIndex(0);
+              }}
+            >
+              {LANGUAGES[l].label}
+            </button>
+          ))}
+        </div>
+
         <div className="nav">
           <button onClick={() => setIndex((i) => i - 1)} disabled={busy || index === 0}>
             ◀
           </button>
           <span className="muted">
-            Sentence {index + 1} of {SENTENCES.length}
+            Sentence {index + 1} of {sentences.length}
           </span>
-          <button onClick={() => setIndex((i) => i + 1)} disabled={busy || index === SENTENCES.length - 1}>
+          <button onClick={() => setIndex((i) => i + 1)} disabled={busy || index === sentences.length - 1}>
             ▶
           </button>
         </div>
 
-        <p className="sentence" lang="de">
-          {SENTENCES[index]}
+        <p className="sentence" lang={language}>
+          {sentences[index]}
         </p>
 
         <button
@@ -230,6 +256,7 @@ export default function SpeechTestPage() {
               <thead>
                 <tr>
                   <th>#</th>
+                  <th>Lang</th>
                   <th>Sentence</th>
                   <th>Note</th>
                   <th>Scribe + hints</th>
@@ -254,6 +281,7 @@ export default function SpeechTestPage() {
                       onClick={() => setSelectedId(a.id)}
                     >
                       <td>{i + 1}</td>
+                      <td>{a.language.toUpperCase()}</td>
                       <td>{a.sentenceIndex + 1}</td>
                       <td>{a.note}</td>
                       <td>{pct(r.scribeHints)}</td>
@@ -284,9 +312,9 @@ export default function SpeechTestPage() {
   );
 }
 
-function Words({ words }: { words: WordMatch[] }) {
+function Words({ words, lang }: { words: WordMatch[]; lang: Language }) {
   return (
-    <span lang="de">
+    <span lang={lang}>
       {words.map((w, i) => (
         <span key={i} className={`w ${w.matched ? "hit" : "miss"}`}>
           {w.text}
@@ -310,14 +338,14 @@ function AttemptDetails({
   const services = [
     { label: "Scribe with hints", result: a.scribeHints, match: r.scribeHints },
     { label: "Scribe, no hints", result: a.scribePlain, match: r.scribePlain },
-    { label: "Browser (de-DE)", result: a.browser, match: r.browser },
+    { label: `Browser (${LANGUAGES[a.language].browserLang})`, result: a.browser, match: r.browser },
   ];
 
   return (
     <section className="card">
       <div className="row">
         <h2>
-          Attempt {number} · sentence {a.sentenceIndex + 1}
+          Attempt {number} · {LANGUAGES[a.language].label} · sentence {a.sentenceIndex + 1}
         </h2>
         <span className="muted small">{new Date(a.createdAt).toLocaleString()}</span>
       </div>
@@ -344,7 +372,7 @@ function AttemptDetails({
               <th>{s.label}</th>
               <td className="big">{pct(s.match)}</td>
               <td>
-                {s.match ? <Words words={s.match.words} /> : null}
+                {s.match ? <Words words={s.match.words} lang={a.language} /> : null}
                 <div className="muted small">
                   {s.result.ok ? `Heard: “${s.result.text}”` : <span className="error">{s.result.error}</span>}
                 </div>

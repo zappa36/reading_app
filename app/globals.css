@@ -94,6 +94,27 @@ button:disabled {
 .reader {
   text-align: center;
 }
+.langs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.langs button {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 18px;
+  background: transparent;
+}
+.langs button.on {
+  background: var(--accent);
+  color: #fff;
+}
+.langs button.on:disabled {
+  opacity: 1;
+}
 .nav {
   display: flex;
   align-items: center;

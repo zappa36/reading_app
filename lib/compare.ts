@@ -1,7 +1,7 @@
 // Pure comparison and timing logic. No browser or server APIs here, so it can
 // be tested with plain Node (npm test).
 
-import type { Settings } from "./sentences";
+import type { Language, Settings } from "./sentences";
 
 export type ScribeWord = { text: string; start: number | null; end: number | null };
 
@@ -14,6 +14,7 @@ export type BrowserResult = { ok: true; text: string } | { ok: false; error: str
 export type Attempt = {
   id: string;
   createdAt: string; // ISO time
+  language: Language;
   sentenceIndex: number;
   sentence: string;
   note: string;

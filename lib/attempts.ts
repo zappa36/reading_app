@@ -12,7 +12,9 @@ const listeners = new Set<() => void>();
 function read(): Attempt[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(parsed) ? (parsed as Attempt[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    // Attempts saved before the language switch existed were all German.
+    return (parsed as Attempt[]).map((a) => ({ ...a, language: a.language ?? "de" }));
   } catch {
     return [];
   }

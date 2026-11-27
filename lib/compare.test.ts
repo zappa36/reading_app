@@ -65,6 +65,7 @@ function attempt(overrides: Partial<Attempt> = {}): Attempt {
   return {
     id: "a1",
     createdAt: "2026-11-27T10:00:00.000Z",
+    language: "de",
     sentenceIndex: 0,
     sentence: "Der Hund spielt im Garten.",
     note: "PC mic",

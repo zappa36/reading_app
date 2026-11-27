@@ -6,6 +6,7 @@ const ELEVENLABS_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 const MODEL_ID = "scribe_v3"; // current batch model (docs checked Nov 2026)
 const MAX_BYTES = 4 * 1024 * 1024; // under Vercel's 4.5 MB upload limit; 2 min of audio is ~0.5 MB
 const MAX_KEYTERMS = 100;
+const LANGUAGE_CODES = new Set(["de", "en"]); // keep in step with lib/sentences.ts
 
 type ElevenLabsWord = {
   text: string;
@@ -39,6 +40,11 @@ export async function POST(request: Request) {
   if (!(audio instanceof Blob) || audio.size === 0) return fail(400, "No audio received");
   if (audio.size > MAX_BYTES) return fail(413, "Recording is too large");
 
+  const language = form.get("language") ?? "de";
+  if (typeof language !== "string" || !LANGUAGE_CODES.has(language)) {
+    return fail(400, "Unsupported language");
+  }
+
   const keyterms = form
     .getAll("keyterms")
     .filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= 50)
@@ -47,8 +53,8 @@ export async function POST(request: Request) {
   const upstream = new FormData();
   upstream.append("model_id", MODEL_ID);
   upstream.append("file", audio, audio instanceof File ? audio.name : "recording.webm");
-  upstream.append("language_code", "de");
-  upstream.append("secondary_language_codes", "it"); // she reads with an Italian accent
+  upstream.append("language_code", language);
+  upstream.append("secondary_language_codes", "it"); // readers are native Italian speakers
   upstream.append("timestamps_granularity", "word");
   upstream.append("tag_audio_events", "false");
   upstream.append("diarize", "false");

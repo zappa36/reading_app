@@ -25,9 +25,12 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 
-function upload(opts: { keyterms?: string[]; size?: number; origin?: string | null } = {}) {
+function upload(
+  opts: { keyterms?: string[]; size?: number; origin?: string | null; language?: string } = {},
+) {
   const form = new FormData();
   form.append("audio", new Blob([new Uint8Array(opts.size ?? 1000)], { type: "audio/webm" }), "recording.webm");
+  if (opts.language) form.append("language", opts.language);
   for (const k of opts.keyterms ?? []) form.append("keyterms", k);
   const headers: Record<string, string> = { host: "localhost:3000" };
   const origin = opts.origin === undefined ? "http://localhost:3000" : opts.origin;
@@ -59,6 +62,19 @@ test("forwards audio to Scribe with German, Italian, key terms and word timestam
   const file = sent.get("file");
   assert.ok(file instanceof Blob);
   assert.equal(file.size, 1000);
+});
+
+test("uses the language the page asks for", async () => {
+  await POST(upload({ language: "en" }));
+  const sent = captured?.init.body as FormData;
+  assert.equal(sent.get("language_code"), "en");
+  assert.deepEqual(sent.getAll("secondary_language_codes"), ["it"]);
+});
+
+test("rejects an unknown language", async () => {
+  const res = await POST(upload({ language: "xx" }));
+  assert.equal(res.status, 400);
+  assert.equal(captured, null);
 });
 
 test("sends no key terms when none are given", async () => {
