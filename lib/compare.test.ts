@@ -140,6 +140,10 @@ test("analyse lists hard words: slow, pause before, and not recognised by strict
     "großen (not recognised)",
     "Kuchen (slow, 2.0 s; pause before, 1.6 s)",
   ]);
+  assert.deepEqual(
+    hard?.map((h) => h.index),
+    [2, 3, 4], // positions in the sentence, matching the timeline
+  );
 });
 
 test("finished needs most words including the last one", () => {

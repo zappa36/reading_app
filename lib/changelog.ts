@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-27T21:12:36Z",
+    title: "Hard words marked in the fluency chart",
+    details: [
+      "Every possible hard word is now orange in the fluency chart, the same words as in the list below it.",
+      "Each orange block says why: “slow”, “pause” (stopped before it) or “unclear” (not recognised by Scribe without hints).",
+    ],
+  },
+  {
     time: "2026-11-27T21:10:21Z",
     title: "“What's new” page",
     details: [

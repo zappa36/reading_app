@@ -235,7 +235,7 @@ audio {
   text-decoration: line-through;
 }
 
-.hard {
+.hard-list {
   margin: 0 0 6px;
   font-size: 1.1rem;
 }
@@ -268,16 +268,23 @@ audio {
   font-size: 0.75rem;
   opacity: 0.8;
 }
-.timeline .blk.slow,
-.key.slow {
+.timeline .blk.hard,
+.key.hard {
   background: var(--slow-bg);
   color: var(--slow-text);
+}
+.timeline .blk.hard span {
+  opacity: 1;
 }
 .timeline .blk.missing {
   flex-grow: 0 !important;
   background: transparent;
   border: 1px dashed var(--line);
   color: var(--muted);
+}
+.timeline .blk.hard.missing {
+  border-color: var(--slow-text);
+  color: var(--slow-text);
 }
 .timeline .gap {
   flex-basis: 0;

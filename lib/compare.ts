@@ -237,6 +237,7 @@ function fluencyFrom(
 }
 
 export type HardWord = {
+  index: number; // position in the sentence (same as the timeline)
   word: string;
   slowSeconds: number | null; // the word took much longer than her other words
   pauseBeforeSeconds: number | null; // she stopped before this word
@@ -265,6 +266,7 @@ export function findHardWords(
     const notRecognised = strictWords ? !strictWords[i].matched : false;
     if (slowSeconds !== null || pauseBeforeSeconds !== null || notRecognised) {
       hard.push({
+        index: i,
         word: t?.word ?? bare(strictWords![i].text),
         slowSeconds,
         pauseBeforeSeconds,

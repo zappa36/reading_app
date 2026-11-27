@@ -10,6 +10,7 @@ import {
   toCsv,
   type Attempt,
   type Fluency,
+  type HardWord,
   type ScribeResult,
   type WordMatch,
 } from "@/lib/compare";
@@ -404,10 +405,12 @@ function AttemptDetails({
       <h3>Fluency</h3>
       {f ? (
         <>
-          <Timeline fluency={f} lang={a.language} />
+          <Timeline fluency={f} hardWords={r.hardWords} lang={a.language} />
           <p className="muted small">
-            Each block is one word, as wide as the time it took. <span className="key slow">Orange</span> = much
-            slower than the reader&apos;s other words in this sentence. Dotted line = pause.
+            Each block is one word, as wide as the time it took. Dotted line = pause.{" "}
+            <span className="key hard">Orange</span> = possible hard word (listed below): <i>slow</i> = much
+            slower than the reader&apos;s other words in this sentence, <i>pause</i> = stopped before it,{" "}
+            <i>unclear</i> = not recognised by Scribe without hints.
           </p>
           <ul>
             <li>
@@ -444,7 +447,7 @@ function AttemptDetails({
       ) : r.hardWords.length === 0 ? (
         <p className="muted">None found: every word was read smoothly.</p>
       ) : (
-        <ul className="hard" lang={a.language}>
+        <ul className="hard-list" lang={a.language}>
           {r.hardWords.map((h, i) => (
             <li key={i}>
               <b>{h.word}</b>
@@ -488,7 +491,16 @@ function AttemptDetails({
   );
 }
 
-function Timeline({ fluency, lang }: { fluency: Fluency; lang: Language }) {
+function Timeline({
+  fluency,
+  hardWords,
+  lang,
+}: {
+  fluency: Fluency;
+  hardWords: HardWord[] | null;
+  lang: Language;
+}) {
+  const hardAt = new Map((hardWords ?? []).map((h) => [h.index, h]));
   const items: ReactNode[] = [];
   fluency.timeline.forEach((w, i) => {
     if (w.gapBefore !== null && w.gapBefore >= 0.15) {
@@ -506,15 +518,26 @@ function Timeline({ fluency, lang }: { fluency: Fluency; lang: Language }) {
     }
     const found = w.start !== null && w.end !== null;
     const seconds = found ? w.end! - w.start! : 0;
+    const hard = hardAt.get(i);
+    const reasons = hard
+      ? [
+          hard.slowSeconds !== null && "slow",
+          hard.pauseBeforeSeconds !== null && "pause",
+          hard.notRecognised && "unclear",
+        ].filter(Boolean)
+      : [];
     items.push(
       <div
         key={`w${i}`}
-        className={`blk${w.slow ? " slow" : ""}${found ? "" : " missing"}`}
+        className={`blk${hard ? " hard" : ""}${found ? "" : " missing"}`}
         style={{ flexGrow: seconds }}
-        title={found ? `${w.word}: ${fmt(seconds)} s, ${w.syllables} syllable(s)` : `${w.word}: not found`}
+        title={
+          (found ? `${w.word}: ${fmt(seconds)} s, ${w.syllables} syllable(s)` : `${w.word}: not found`) +
+          (hard ? ` — possible hard word: ${describeHardWord(hard)}` : "")
+        }
       >
         <b>{w.word}</b>
-        <span>{found ? `${fmt(seconds)} s` : "?"}</span>
+        <span>{[found ? `${fmt(seconds)} s` : "?", ...reasons].join(" · ")}</span>
       </div>,
     );
   });
