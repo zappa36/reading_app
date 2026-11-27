@@ -1,0 +1,93 @@
+// Run with: npm test. Calls the route directly with a fake ElevenLabs.
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { POST } from "./route.ts";
+
+type Captured = { url: string; init: RequestInit };
+let captured: Captured | null = null;
+let upstreamResponse: () => Response;
+
+beforeEach(() => {
+  process.env.ELEVENLABS_API_KEY = "test-key";
+  captured = null;
+  upstreamResponse = () =>
+    Response.json({
+      text: "Der Hund",
+      words: [
+        { text: "Der", start: 0.1, end: 0.3, type: "word", logprob: -0.1 },
+        { text: " ", start: 0.3, end: 0.35, type: "spacing", logprob: 0 },
+        { text: "Hund", start: 0.35, end: 0.7, type: "word", logprob: -0.2 },
+      ],
+    });
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    captured = { url: String(url), init: init ?? {} };
+    return upstreamResponse();
+  }) as typeof fetch;
+});
+
+function upload(opts: { keyterms?: string[]; size?: number; origin?: string | null } = {}) {
+  const form = new FormData();
+  form.append("audio", new Blob([new Uint8Array(opts.size ?? 1000)], { type: "audio/webm" }), "recording.webm");
+  for (const k of opts.keyterms ?? []) form.append("keyterms", k);
+  const headers: Record<string, string> = { host: "localhost:3000" };
+  const origin = opts.origin === undefined ? "http://localhost:3000" : opts.origin;
+  if (origin) headers.origin = origin;
+  return new Request("http://localhost:3000/api/transcribe", { method: "POST", body: form, headers });
+}
+
+test("forwards audio to Scribe with German, Italian, key terms and word timestamps", async () => {
+  const res = await POST(upload({ keyterms: ["Der", "Hund"] }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    text: "Der Hund",
+    words: [
+      { text: "Der", start: 0.1, end: 0.3 },
+      { text: "Hund", start: 0.35, end: 0.7 },
+    ],
+  });
+
+  assert.ok(captured);
+  assert.equal(captured.url, "https://api.elevenlabs.io/v1/speech-to-text");
+  assert.equal(captured.init.method, "POST");
+  assert.deepEqual(captured.init.headers, { "xi-api-key": "test-key" });
+  const sent = captured.init.body as FormData;
+  assert.equal(sent.get("model_id"), "scribe_v3");
+  assert.equal(sent.get("language_code"), "de");
+  assert.deepEqual(sent.getAll("secondary_language_codes"), ["it"]);
+  assert.equal(sent.get("timestamps_granularity"), "word");
+  assert.deepEqual(sent.getAll("keyterms"), ["Der", "Hund"]);
+  const file = sent.get("file");
+  assert.ok(file instanceof Blob);
+  assert.equal(file.size, 1000);
+});
+
+test("sends no key terms when none are given", async () => {
+  await POST(upload());
+  assert.deepEqual((captured?.init.body as FormData).getAll("keyterms"), []);
+});
+
+test("rejects calls from other websites or without an origin", async () => {
+  assert.equal((await POST(upload({ origin: "https://evil.example" }))).status, 403);
+  assert.equal((await POST(upload({ origin: null }))).status, 403);
+  assert.equal(captured, null);
+});
+
+test("rejects recordings over 5 MB", async () => {
+  const res = await POST(upload({ size: 5 * 1024 * 1024 + 1 }));
+  assert.equal(res.status, 413);
+  assert.equal(captured, null);
+});
+
+test("explains a missing API key", async () => {
+  delete process.env.ELEVENLABS_API_KEY;
+  const res = await POST(upload());
+  assert.equal(res.status, 500);
+  assert.match((await res.json()).error, /ELEVENLABS_API_KEY/);
+});
+
+test("passes on ElevenLabs' error message", async () => {
+  upstreamResponse = () => Response.json({ detail: { status: "invalid_api_key" } }, { status: 401 });
+  const res = await POST(upload());
+  assert.equal(res.status, 502);
+  assert.match((await res.json()).error, /401.*invalid_api_key/);
+});
