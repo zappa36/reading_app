@@ -37,6 +37,9 @@ export const SETTINGS = {
   readCheckShare: 0.6,
   // Gaps between words longer than this count as pauses.
   pauseSeconds: 1.0,
+  // A word counts as slow if it took this many times longer than her usual
+  // pace in the sentence (allowing for word length).
+  slowWordFactor: 2,
   // Recording stops by itself after this long.
   maxRecordingSeconds: 120,
 };

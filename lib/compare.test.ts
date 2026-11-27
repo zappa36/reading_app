@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   analyse,
+  describeHardWord,
+  findHardWords,
   keytermsFor,
   matchWords,
   normalizeWord,
@@ -14,6 +16,7 @@ const settings = {
   expectedWordsPerMinute: 60,
   readCheckShare: 0.6,
   pauseSeconds: 1.0,
+  slowWordFactor: 2,
   maxRecordingSeconds: 120,
 };
 
@@ -123,6 +126,47 @@ test("analyse falls back to the hinted Scribe run for timing", () => {
   assert.equal(a.scribePlain, null);
   assert.equal(a.timing?.readingSeconds, 1);
   assert.equal(a.timing?.source, "Scribe with hints");
+});
+
+test("findHardWords flags words not recognised, slow words and pauses before words", () => {
+  const hard = findHardWords(
+    "Oma backt einen großen Kuchen.",
+    {
+      ok: true,
+      text: "Oma backt ein groben Kuchen.",
+      words: [
+        { text: "Oma", start: 0.5, end: 0.8 }, // 0.1 s per letter: her usual pace
+        { text: "backt", start: 0.9, end: 1.4 },
+        { text: "ein", start: 1.5, end: 1.7 },
+        { text: "groben", start: 1.8, end: 2.4 },
+        { text: "Kuchen.", start: 4.0, end: 6.0 }, // 1.6 s pause, then 2 s for 6 letters
+      ],
+    },
+    settings,
+  );
+  assert.ok(hard);
+  assert.deepEqual(
+    hard.map(describeHardWord),
+    ["einen (not recognised)", "großen (not recognised)", "Kuchen (slow, 2.0 s; pause before, 1.6 s)"],
+  );
+});
+
+test("findHardWords finds nothing in smooth reading, and null when Scribe failed", () => {
+  const smooth = findHardWords(
+    "Der Hund spielt.",
+    {
+      ok: true,
+      text: "Der Hund spielt.",
+      words: [
+        { text: "Der", start: 0.5, end: 0.8 },
+        { text: "Hund", start: 0.9, end: 1.3 },
+        { text: "spielt.", start: 1.4, end: 2.0 },
+      ],
+    },
+    settings,
+  );
+  assert.deepEqual(smooth, []);
+  assert.equal(findHardWords("Der Hund", { ok: false, error: "boom" }, settings), null);
 });
 
 test("toCsv escapes quotes, commas and newlines", () => {

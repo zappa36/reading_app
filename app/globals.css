@@ -189,6 +189,11 @@ audio {
   text-decoration: line-through;
 }
 
+.hard {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+
 table {
   border-collapse: collapse;
   width: 100%;

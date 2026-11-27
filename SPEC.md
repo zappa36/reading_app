@@ -1,19 +1,19 @@
 # German Reading Buddy – Concept
 
-Nov 23, 2026 · Vincenzo
+Nov 23, 2026 · Vincenzo · updated Nov 27, 2026 after the first speech test
 
 ## Goal
 
 A voice reading buddy that helps a 2nd grader read German stories and understand them, in 10 minutes after school. The first user is a native Italian speaker at an Italian–German bilingual school. Her brother will use it too, and later other kids learning German.
 
-She can read aloud, but slowly, and loses the meaning in two places: single words she doesn't know, and long sentences. Version 1 covers reading only. Math word problems come later as a separate section.
+She can read aloud, but slowly (her teacher noticed this too), and loses the meaning in two places: single words she doesn't know, and long sentences. Slow reading feeds both: when every word takes effort, the start of a long sentence is forgotten by the end. Version 1 covers reading only. Math word problems come later as a separate section.
 
 ## Core rule: she reads first
 
 The agent never reads the text for her, and never helps before she has tried. Word help, sentence chunking and hearing the text all unlock only after she has read the page or the answer choices aloud.
 
-- Version 1 checks the attempt simply: she spoke for roughly as long as the text takes to read.
-- Word-by-word checking comes later, and only if speech recognition handles her voice well (see Voice).
+- Each page she reads is checked twice by speech recognition (see Voice): a forgiving check confirms she read the page to the end, and a strict check shows where she struggled.
+- How fast she reads never matters for unlocking help. She can take as long as she needs.
 
 ## Accounts and profiles
 
@@ -43,7 +43,7 @@ Session flow:
 
 1. **Hello:** the hero greets her, wearing her latest outfit.
 2. **Read a page aloud:** help stays locked.
-3. **Help unlocks after she has tried:** word help and sentence chunking. Then the next page, back to step 2.
+3. **Help unlocks after she has read the page:** word help and sentence chunking, starting with the words and sentences she found hard. Then the next page, back to step 2.
 4. **Questions, after the last page:** 2–3 questions, answered by clicking.
 5. **Right answer:** she earns stars and spends them on outfits.
    **Wrong answer:** "look back together". The sentence that holds the answer lights up, and she tries again.
@@ -64,6 +64,8 @@ Claude writes a new, simple story for every session, as one continuing adventure
 ## Help system
 
 Help goes in steps from most German to least, and only after she has tried reading.
+
+Words she found hard while reading (see Voice) are suggested first: lightly marked, never forced. A sentence with several hard words offers chunking, since she has probably lost its meaning.
 
 When she taps a word:
 
@@ -119,9 +121,10 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 
 | Measure | How it's calculated | Better means |
 | --- | --- | --- |
-| Reading speed | Words on the page ÷ minutes spent reading aloud. In version 2, words read correctly per minute, from Scribe's word timestamps. | Higher at the same story level |
+| Reading speed | Words on the page ÷ minutes spent reading aloud, from Scribe's word timestamps (first word to last). This is her teacher's main concern. | Higher at the same story level |
 | Understanding | Share of questions right on the first try | Higher |
 | Word help | Word taps per 100 words read | Lower |
+| Hard words | Possible hard words while reading (not recognised, slow, pause before) per 100 words read | Lower |
 | Italian help | Share of word taps that reach the Italian step | Lower: more is understood in German |
 | Story level | The level the daily stories have adapted to | Rising |
 
@@ -137,8 +140,13 @@ Test speech recognition on her voice before building anything else: it decides h
 
 - **The test:** record her reading 3–4 sentences from a 2nd-grade text and run them through ElevenLabs Scribe, with the browser's built-in speech recognition as a comparison. Count how many words each gets right.
 - **Tuning Scribe for her:** send the page's words as key terms, and set Italian as a secondary language, since she reads German with an Italian accent.
-- **Version 1 check:** voice detection only. Help unlocks once she has spoken for a set share of the page's expected reading time (to tune).
-- **Version 2, if the test goes well:** Scribe's word-level timestamps show which words she read and where she paused. Mark words to practise, and never interrupt her mid-sentence.
+- **First test results (milestone 1):** on the first real try, Scribe recognised most words while Chrome's built-in recognition got none. Confirm over more tries, but plan on Scribe only.
+- **Two checks on every page:** each page recording goes to Scribe twice, at the same time.
+  - *With the page's words as hints (forgiving): did she finish?* Help unlocks when it heard most of the page's words, including the last ones. Hints smooth over small slips, which is fine for this check.
+  - *Without hints (strict): where did she struggle?* Possible hard words are words it didn't recognise, words that took much longer than her other words (allowing for word length), and words she paused before.
+- **Reading a word is not knowing it:** German spelling is regular, so she can read a word correctly without knowing what it means. Hard words from her reading are one clue; her word taps and the questions after the story are the others.
+- **Slow reading:** slow words and pauses before words are probably a stronger clue than misread words. If she sounds a word out syllable by syllable, Scribe may split it into pieces; count it as hard, not misread. Never interrupt her mid-sentence: hard words are offered after the page.
+- **Fallback:** if Scribe fails, a loudness timer unlocks help once she has spoken for a set share of the page's expected reading time.
 - **The hero's voice:** ElevenLabs text-to-speech, with a friendly, slow German voice for the hero and an Italian voice for the last help step. Generate each story's audio once and cache it in Supabase Storage, so replays cost nothing.
 - **Hardware:** the PC's built-in microphone first. A headset if the test is weak.
 - **Her recordings are never stored by the app:** they go to ElevenLabs, get transcribed and are thrown away. Check ElevenLabs' data-retention options before opening the app to other families.
@@ -152,7 +160,7 @@ Components:
 - **Browser on the PC:** profile picker, reading screen (story, help, questions), dressing room, parent view (behind a PIN).
 - **Vercel server routes:**
   - Story route: asks the Claude API for a story.
-  - Listen route: sends her recording to ElevenLabs Scribe to check she has read.
+  - Listen route: sends each page recording to ElevenLabs Scribe twice (with and without the page's words as hints) to check she finished and to find hard words.
   - Voice route: gets the hero's voice from ElevenLabs text-to-speech.
 - **Supabase:** Auth (parent email login), Postgres (profiles, stars, stories), row-level security (each parent sees only their own kids).
 - **Connections:** the reading screen calls the Vercel routes; each route calls its AI service; the browser saves progress and stars to Supabase; the story route saves stories to Supabase.
@@ -168,6 +176,7 @@ The browser reads and writes progress straight to Supabase; row-level security k
 | stories | child, chapter, world, story JSON (pages, questions, glossary) |
 | sessions | child, date, minutes, pages read, words read, seconds reading aloud, stars earned, monthly check yes/no |
 | word_lookups | child, word, help step reached, date |
+| hard_words | child, story, word, reason (not recognised, slow, pause before), date |
 | answers | child, story, question, right on first try |
 
 ## Privacy
@@ -190,7 +199,7 @@ The three main risks are strangers calling your server routes on your bill, one 
 | One family sees another's data | Row-level security on every table, with policies tied to the parent's user ID. Test it with a second account. |
 | A child opens the parent view | The PIN is stored hashed, never in plain text. Lock for a few minutes after 5 wrong tries. Ask for the PIN again after inactivity. |
 | Others read cached audio or stories | A private Supabase Storage bucket, with audio served through short-lived signed URLs. |
-| Oversized or junk recordings | The listen route rejects recordings longer than about 2 minutes or larger than a set size. |
+| Oversized or junk recordings | The listen route rejects recordings longer than about 3 minutes (she reads slowly, so a page can take a while) or larger than 4 MB (Vercel accepts up to 4.5 MB). |
 | Prompt injection | The child never types free text, so there is no way in; story requests are built only from stored settings. |
 | Personal data in logs | Log errors and IDs only: no names, story text or transcripts. |
 
@@ -200,10 +209,10 @@ Keep dependencies updated with Dependabot on the GitHub repo, and add a security
 
 Build one milestone at a time, and test each with her before starting the next. Export this doc as Markdown, put it in the repo as the spec, and point Claude Code at one milestone per session.
 
-1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible.
+1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it.)*
 2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles, PIN.
 3. **Story engine:** a server route that calls Claude and returns the story JSON, saved in Supabase.
-4. **Reading screen:** pages, read-aloud detection, help locked until she tries, word help, chunking.
+4. **Reading screen:** pages, the two Scribe checks (did she finish, where did she struggle), help locked until she has read the page, word help with her hard words first, chunking.
 5. **Questions and stars.**
 6. **Hero creator and dressing room.**
 7. **Parent view, with the progress chart and the monthly check story.**

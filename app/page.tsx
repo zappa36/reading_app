@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import {
   analyse,
+  describeHardWord,
   keytermsFor,
   toCsv,
   type Attempt,
@@ -126,7 +127,7 @@ export default function SpeechTestPage() {
     const header = [
       "attempt", "time", "language", "sentence_no", "sentence", "note", "recording_s",
       "scribe_hints_pct", "scribe_plain_pct", "browser_pct",
-      "reading_s", "wpm", "pauses_over_1s", "pause_details",
+      "reading_s", "wpm", "pauses_over_1s", "pause_details", "possible_hard_words",
       "expected_s", "spoke_scribe_s", "spoke_loudness_s",
       "read_check_scribe", "read_check_loudness",
       "scribe_hints_text", "scribe_plain_text", "browser_text",
@@ -139,6 +140,7 @@ export default function SpeechTestPage() {
         r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
         fmt(r.timing?.readingSeconds), fmt(r.timing?.wpm, 0), r.timing?.pauses.length ?? "",
         r.timing?.pauses.map((p) => `after ${p.after}: ${fmt(p.seconds)}s`).join("; ") ?? "",
+        r.hardWords?.map(describeHardWord).join(" | ") ?? "",
         fmt(r.expectedSeconds), fmt(r.timing?.scribeSpokenSeconds), fmt(a.loudnessSpokenSeconds),
         yesNo(r.readCheckScribe), yesNo(r.readCheckLoudness),
         a.scribeHints.ok ? a.scribeHints.text : `ERROR: ${a.scribeHints.error}`,
@@ -265,6 +267,7 @@ export default function SpeechTestPage() {
                   <th>Reading s</th>
                   <th>wpm</th>
                   <th>Pauses &gt;1s</th>
+                  <th>Hard words</th>
                   <th>Expected s</th>
                   <th>Spoke s (Scribe)</th>
                   <th>Spoke s (loudness)</th>
@@ -290,6 +293,7 @@ export default function SpeechTestPage() {
                       <td>{fmt(r.timing?.readingSeconds)}</td>
                       <td>{fmt(r.timing?.wpm, 0)}</td>
                       <td>{r.timing?.pauses.length ?? "–"}</td>
+                      <td>{r.hardWords?.length ?? "–"}</td>
                       <td>{fmt(r.expectedSeconds)}</td>
                       <td>{fmt(r.timing?.scribeSpokenSeconds)}</td>
                       <td>{fmt(a.loudnessSpokenSeconds)}</td>
@@ -384,6 +388,36 @@ function AttemptDetails({
       <p className="muted small">
         <span className="w hit">green</span> = recognised, <span className="w miss">red</span> = missed
         (case and punctuation ignored).
+      </p>
+
+      <h3>Possible hard words</h3>
+      {r.hardWords === null ? (
+        <p className="muted">Not available: Scribe without hints failed.</p>
+      ) : r.hardWords.length === 0 ? (
+        <p className="muted">None found: every word was read smoothly.</p>
+      ) : (
+        <ul className="hard" lang={a.language}>
+          {r.hardWords.map((h, i) => (
+            <li key={i}>
+              <b>{h.word}</b>
+              <span className="muted">
+                {" "}
+                {[
+                  h.notRecognised && "not recognised",
+                  h.slowSeconds !== null && `slow (${fmt(h.slowSeconds)} s)`,
+                  h.pauseBeforeSeconds !== null && `pause before (${fmt(h.pauseBeforeSeconds)} s)`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted small">
+        From Scribe without hints: words it didn&apos;t recognise, words that took much longer than the
+        other words, and words the reader stopped before. These are only clues: ask her what the words
+        mean and write it in the note.
       </p>
 
       <h3>Timing</h3>
