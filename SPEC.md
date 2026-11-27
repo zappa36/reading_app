@@ -4,9 +4,9 @@ Nov 23, 2026 · Vincenzo · updated Nov 27, 2026 after the first speech test
 
 ## Goal
 
-A voice reading buddy that helps a 2nd grader read German stories and understand them, in 10 minutes after school. The first user is a native Italian speaker in her 2nd year (Jahrgangsstufe 2) at a Berlin state European school (Staatliche Europa-Schule Berlin, German–Italian). Her brother will use it too, and later other kids learning German.
+A voice reading buddy that helps a 2nd grader read German stories and understand them, in 10 minutes after school. The first user is in her 2nd year (Jahrgangsstufe 2) at a Berlin state European school (Staatliche Europa-Schule Berlin, German–Italian). Her mother tongue is Italian, and the family speaks Italian and English at home. She spent four years in a German kindergarten, has German friends and speaks German without problems. Her brother will use it too, and later other kids learning German.
 
-She can read aloud, but slowly (her teacher noticed this too), and loses the meaning in two places: single words she doesn't know, and long sentences. Slow reading feeds both: when every word takes effort, the start of a long sentence is forgotten by the end. So the main thing the app measures is **fluency**: how long each word and each sentence takes her, and where she stops. At her school, children learn to read in their first language first, and German reading starts only once that is secure, so slow German reading in year 2 is expected for her group, not a sign she is behind (see Curriculum basis). Version 1 covers reading only. Math word problems come later as a separate section.
+She can read aloud, but slowly (her teacher noticed this too), and loses the meaning in two places: single words she doesn't know, and long sentences. Slow reading feeds both: when every word takes effort, the start of a long sentence is forgotten by the end. Her difficulty is reading, not speaking: she understands spoken German well, so the gap is turning written words into speech quickly enough, plus less common "book words" she doesn't hear from friends. So the main thing the app measures is **fluency**: how long each word and each sentence takes her, and where she stops. At her school, children learn to read in their first language first, and German reading starts only once that is secure, so slow German reading in year 2 is expected for her group, not a sign she is behind (see Curriculum basis). Version 1 covers reading only. Math word problems come later as a separate section.
 
 ## Core rule: she reads first
 
@@ -188,7 +188,7 @@ Where the line between fluent and not fluent lies is hard to define for children
 Test speech recognition on her voice before building anything else: it decides how strict the "reads first" check can be.
 
 - **The test:** record her reading 3–4 sentences from a 2nd-grade text and run them through ElevenLabs Scribe, with the browser's built-in speech recognition as a comparison. Count how many words each gets right.
-- **Tuning Scribe for her:** send the page's words as key terms, and set Italian as a secondary language, since she reads German with an Italian accent.
+- **Tuning Scribe for her:** send the page's words as key terms, and set Italian as a secondary language, since Italian is her first language and may colour how she reads German.
 - **First test results (milestone 1):** on the first real try, Scribe recognised most words while Chrome's built-in recognition got none. Confirm over more tries, but plan on Scribe only.
 - **Scribe's job is to find the words and time them, not to judge pronunciation.** Scribe knows German well and quietly corrects small slips (an "a" for "ä", a wrong ending), even without hints. For a comprehension app that is fine: what matters is whether she read fluently.
 - **Two Scribe runs on every page,** at the same time:
@@ -294,4 +294,4 @@ Open questions:
 - [x] Who writes the benchmark texts? We do (decided Nov 27, 2026; see Measuring progress). Her teacher will be asked to check them.
 - [ ] Ask her teacher: when did German reading start for her group?
 - [ ] Ask her teacher: which German reading materials does the class use?
-- [ ] Ask her teacher: is she in the Italian language group for German?
+- [x] Is she in the Italian language group for German? Yes: her mother tongue is Italian, so German is her partner language (see Curriculum basis).

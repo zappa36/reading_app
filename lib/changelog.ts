@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-27T21:37:30Z",
+    title: "Spec: her languages",
+    details: [
+      "Her mother tongue is Italian; the family speaks Italian and English at home. Four years of German kindergarten, so she speaks German without problems.",
+      "So her difficulty is reading, not speaking: turning written words into speech quickly enough, plus less common book words.",
+      "Answered: she's in the Italian group at school, so German is her partner language.",
+    ],
+  },
+  {
     time: "2026-11-27T21:34:08Z",
     title: "Spec: Berlin curriculum for her school",
     details: [
