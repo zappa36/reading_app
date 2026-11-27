@@ -43,6 +43,9 @@ Each attempt shows:
 
 All attempts are listed in a table with a CSV export (including every word's timing).
 
+The **What's new** page (`/changelog`, linked at the top) lists every change with the time it
+was pushed, and shows which version is live.
+
 ## Change the sentences
 
 Edit [`lib/sentences.ts`](lib/sentences.ts) (German and English lists). The "finished" share, the slow-word factor, the

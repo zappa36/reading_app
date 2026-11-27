@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import {
@@ -179,7 +180,10 @@ export default function SpeechTestPage() {
   return (
     <main>
       <header className="top">
-        <h1>Speech test</h1>
+        <div className="row title">
+          <h1>Speech test</h1>
+          <Link href="/changelog">What&apos;s new →</Link>
+        </div>
         <p className="muted">
           Read the sentence aloud. Scribe (twice: with and without the sentence&apos;s words as
           hints) and the browser&apos;s own recognition show what they heard. Switch to English to

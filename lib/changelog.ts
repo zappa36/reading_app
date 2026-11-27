@@ -1,0 +1,69 @@
+// What changed, newest first. Shown on the site at /changelog.
+// Add an entry at the top for every change that is pushed: the time in UTC,
+// a short title, and plain-language details.
+
+export type Change = {
+  time: string; // ISO time (UTC) of the push
+  title: string;
+  details: string[];
+};
+
+export const CHANGES: Change[] = [
+  {
+    time: "2026-11-27T21:10:21Z",
+    title: "“What's new” page",
+    details: [
+      "This page: every change with the time it was pushed.",
+      "The top of the page shows which version is live and when it was built, so you can check that Vercel has the latest change.",
+    ],
+  },
+  {
+    time: "2026-11-27T21:05:32Z",
+    title: "Fluency is now the main measure",
+    details: [
+      "A timeline for each attempt: one block per word, as wide as the time it took. Slow words are orange, pauses are dotted gaps.",
+      "Sentence fluency: words per minute, syllables per second, share of time spent in pauses, and the longest pause.",
+      "Slow words are judged per syllable, against the reader's usual pace in that sentence.",
+      "“Finished reading?” check: Scribe with hints heard at least 80% of the words, including the last one.",
+      "The spec now describes fluency as the main thing the app measures.",
+    ],
+  },
+  {
+    time: "2026-11-27T20:35:09Z",
+    title: "Possible hard words",
+    details: [
+      "Each attempt lists words that may be hard: not recognised, slow, or with a pause before them.",
+      "Spec updated: Scribe checks that she finished the page and shows where she struggled, replacing the “spoke long enough” check.",
+    ],
+  },
+  {
+    time: "2026-11-27T19:59:52Z",
+    title: "English mode",
+    details: [
+      "A Deutsch / English switch at the top. The English sentences are translations of the German ones, so you can try the page yourself.",
+      "Scribe and the browser listen in the chosen language.",
+    ],
+  },
+  {
+    time: "2026-11-27T19:43:12Z",
+    title: "Ready for Vercel",
+    details: [
+      "Recordings are limited to 4 MB, under Vercel's 4.5 MB upload limit. A 2-minute recording is about 0.5 MB.",
+    ],
+  },
+  {
+    time: "2026-11-27T14:35:29Z",
+    title: "Speech test page (milestone 1)",
+    details: [
+      "Four short German sentences, a Record / Stop button and playback.",
+      "Each recording is checked by Scribe with and without hints, and by Chrome's own speech recognition.",
+      "Recognised words in green, missed words in red, % recognised, reading time and pauses.",
+      "A note per attempt, and a table of all attempts with CSV export.",
+    ],
+  },
+  {
+    time: "2026-11-27T14:18:50Z",
+    title: "Project spec added",
+    details: ["SPEC.md: the concept and build plan for the reading app."],
+  },
+];
