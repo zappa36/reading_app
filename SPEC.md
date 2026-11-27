@@ -133,6 +133,11 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 
 - **Baseline:** the average of her first 5 sessions.
 - **Monthly check (benchmark text):** once a month, one of a small set of fixed benchmark texts for her school year: the same texts for every child, written and reviewed once, not generated per child. Daily stories differ per child and get harder as she improves, so only the benchmark texts compare like with like: with her own earlier readings and, later, with other children. Only the hero's name changes, so to her it looks like part of her adventure; the name is left out of the timing.
+- **Writing the benchmark texts:** we write them ourselves, not Claude at session time.
+  - Three per school year (autumn, winter, spring), each about the length of a daily story at the starting level: 3–4 pages of 2–4 short sentences, with one or two longer sentences.
+  - Common, concrete words, a neutral topic, a `{hero}` slot for the hero's name, and 2–3 questions with answer choices.
+  - A native German speaker (for example her teacher) checks each text before it's used.
+  - Once a text has been read by any child it never changes; a correction becomes a new version, so old and new readings are never mixed.
 - **In the parent view:** one line per measure, month by month, starting from the baseline.
 - **She only sees stars,** never her speed or scores, so reading never feels like a test.
 - **Second opinion:** ask her teacher at parent-teacher meetings whether they notice the same change.
@@ -256,4 +261,4 @@ Open questions:
 - [ ] Should you approve each story before she reads it, or only see it afterwards?
 - [ ] Is the PC microphone good enough, or is a headset needed?
 - [ ] Working name for the app.
-- [ ] Who writes the benchmark texts for each school year, and could her teacher review them?
+- [x] Who writes the benchmark texts? We do (decided Nov 27, 2026; see Measuring progress). Still open: could her teacher check them?

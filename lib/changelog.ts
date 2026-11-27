@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-27T21:18:18Z",
+    title: "Spec: we write the benchmark texts",
+    details: [
+      "Decided: we write the benchmark texts ourselves.",
+      "Rules added: three texts per school year (autumn, winter, spring), the length of a daily story, simple words, a slot for the hero's name and 2–3 questions.",
+      "A native German speaker checks each text first, and a text never changes once a child has read it.",
+    ],
+  },
+  {
     time: "2026-11-27T21:16:39Z",
     title: "Spec: peer baseline planned for later",
     details: [
