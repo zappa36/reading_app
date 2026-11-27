@@ -25,6 +25,7 @@ One parent account holds a profile per child, like profiles in a streaming app.
 - The start screen shows each child's hero; the child clicks theirs.
 - Each profile keeps its own hero, outfits, stars, story chapter and word list.
 - Each profile has its own settings: story level, help language (Italian first, others later) and session length.
+- Each profile also records **birth month and year, school year, native language(s) and type of school** (for example Italian–German bilingual). These are collected from the start for the peer baseline (see Measuring progress), because they can't be filled in afterwards.
 - The parent view sits behind a 4-digit PIN.
 
 ## The character
@@ -131,10 +132,21 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 | Story level | The level the daily stories have adapted to | Rising |
 
 - **Baseline:** the average of her first 5 sessions.
-- **Monthly check story:** once a month, a new story at the baseline level and length. Daily stories get harder as she improves, so only this one compares like with like. To her it looks like any other story.
+- **Monthly check (benchmark text):** once a month, one of a small set of fixed benchmark texts for her school year: the same texts for every child, written and reviewed once, not generated per child. Daily stories differ per child and get harder as she improves, so only the benchmark texts compare like with like: with her own earlier readings and, later, with other children. Only the hero's name changes, so to her it looks like part of her adventure; the name is left out of the timing.
 - **In the parent view:** one line per measure, month by month, starting from the baseline.
 - **She only sees stars,** never her speed or scores, so reading never feels like a test.
 - **Second opinion:** ask her teacher at parent-teacher meetings whether they notice the same change.
+
+### Peer baseline (later)
+
+Where the line between fluent and not fluent lies is hard to define for children reading in a second language, and published norms are mostly for native speakers. Once enough children use the app, it can build its own: how fast children of the same school year and native language read the same benchmark texts.
+
+- **Compare like with like:** same benchmark texts, same school year, same time of year (autumn, winter, spring), same native language. Age is a secondary filter.
+- **Enough children first:** show a group only once it has about 20 children or more. Until then, fall back to a wider group (for example school year only), and say which group is used.
+- **What is compared:** overall fluency on the benchmark texts (syllables per second, share of time paused). The slow-word marks stay based on each child's own pace within the sentence.
+- **For parents only:** for example "Compared with 34 children in 2nd year who speak Italian at home: about average." The child never sees it.
+- **Comparing her with herself stays first.** The peer baseline adds context; it doesn't replace her own progress line.
+- **Privacy:** parents opt in explicitly to this use of their child's data, only anonymous group figures are shown, and no group is shown that is so small a child could be recognised (for example a few children from the same class). Parents can opt out at any time.
 
 ## Voice
 
@@ -176,12 +188,13 @@ The browser reads and writes progress straight to Supabase; row-level security k
 
 | Table | Holds |
 | --- | --- |
-| children | name, parent, story level, help language, session length |
+| children | name, parent, story level, help language, session length, birth month and year, school year, native language(s), school type, peer-comparison opt-in yes/no |
+| benchmark_texts | school year, time of year, text, version |
 | heroes | child, animal, colours, name, items worn |
 | items | catalogue: name, slot (head, face, back, feet), star price |
 | owned_items | which child owns which item |
 | stories | child, chapter, world, story JSON (pages, questions, glossary) |
-| sessions | child, date, minutes, pages read, words read, seconds reading aloud, syllables per second, share of time paused, stars earned, monthly check yes/no |
+| sessions | child, date, minutes, pages read, words read, seconds reading aloud, syllables per second, share of time paused, stars earned, benchmark text (if it was the monthly check) |
 | sentence_timings | child, story, sentence, word timings (word, start, end), date |
 | word_lookups | child, word, help step reached, date |
 | hard_words | child, story, word, reason (slow, pause before, not recognised), date |
@@ -194,6 +207,7 @@ This is children's data, so keep as little as possible.
 - No audio stored, first names or nicknames only, no email for children.
 - No open chat with the AI: the child reads, taps and clicks; stories are generated on the server.
 - Before opening it to other families: parental consent under GDPR, a privacy notice, data processing agreements with each AI and speech provider, and a delete-account button. Check this with a privacy expert before launch.
+- The peer baseline needs its own explicit opt-in, shows only anonymous figures for groups large enough that no child can be recognised, and can be switched off at any time (see Measuring progress).
 
 ## Security
 
@@ -218,12 +232,12 @@ Keep dependencies updated with Dependabot on the GitHub repo, and add a security
 Build one milestone at a time, and test each with her before starting the next. Export this doc as Markdown, put it in the repo as the spec, and point Claude Code at one milestone per session.
 
 1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it.)*
-2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles, PIN.
+2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles (including birth month and year, school year, native language and school type), PIN.
 3. **Story engine:** a server route that calls Claude and returns the story JSON, saved in Supabase.
 4. **Reading screen:** pages, the Scribe checks (did she finish, word timings and fluency), help locked until she has read the page, word help with her hard words first, chunking.
 5. **Questions and stars.**
 6. **Hero creator and dressing room.**
-7. **Parent view, with the progress chart and the monthly check story.**
+7. **Parent view, with the progress chart and the monthly benchmark texts** (the same fixed texts for every child in a school year).
 8. **One week with her:** tune story length, level and stars.
 
 ## Later and open questions
@@ -233,6 +247,7 @@ Later:
 - **Math section:** word problems (Textaufgaben). The hero helps her understand the question; she does the calculation.
 - **Homework photos:** she photographs a worksheet and the hero reads it with her.
 - **More help languages** beyond Italian, for other families.
+- **Peer baseline:** compare fluency on the benchmark texts with children of the same school year and native language, once enough children use the app (see Measuring progress).
 
 Open questions:
 
@@ -241,3 +256,4 @@ Open questions:
 - [ ] Should you approve each story before she reads it, or only see it afterwards?
 - [ ] Is the PC microphone good enough, or is a headset needed?
 - [ ] Working name for the app.
+- [ ] Who writes the benchmark texts for each school year, and could her teacher review them?

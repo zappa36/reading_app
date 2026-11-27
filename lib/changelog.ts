@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-27T21:16:39Z",
+    title: "Spec: peer baseline planned for later",
+    details: [
+      "Once enough children use the app, their fluency can be compared with children of the same school year and native language, reading the same benchmark texts.",
+      "Child profiles will record birth month and year, school year, native language and type of school from the start, so this data exists when it's needed.",
+      "The monthly check becomes a set of fixed benchmark texts, the same for every child in a school year.",
+      "Privacy rules: parents opt in, only anonymous group figures, and no group small enough to recognise a child. No changes to the test page.",
+    ],
+  },
+  {
     time: "2026-11-27T21:12:36Z",
     title: "Hard words marked in the fluency chart",
     details: [
