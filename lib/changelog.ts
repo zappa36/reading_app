@@ -10,6 +10,17 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-27T21:34:08Z",
+    title: "Spec: Berlin curriculum for her school",
+    details: [
+      "New “Curriculum basis” section, checked against Berlin's official documents.",
+      "At her school, German is her partner language, with its own curriculum. Children learn to read in their first language first, so slow German reading in year 2 is expected.",
+      "Target for the end of year 2: levels A and B, partly C. There's no official speed target for year 2.",
+      "Benchmark texts for year 2: about 50–75 words, written to her curriculum, with separate sets for children with German as their first language.",
+      "Three questions for her teacher added to the open questions.",
+    ],
+  },
+  {
     time: "2026-11-27T21:18:18Z",
     title: "Spec: we write the benchmark texts",
     details: [

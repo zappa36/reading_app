@@ -4,9 +4,9 @@ Nov 23, 2026 · Vincenzo · updated Nov 27, 2026 after the first speech test
 
 ## Goal
 
-A voice reading buddy that helps a 2nd grader read German stories and understand them, in 10 minutes after school. The first user is a native Italian speaker at an Italian–German bilingual school. Her brother will use it too, and later other kids learning German.
+A voice reading buddy that helps a 2nd grader read German stories and understand them, in 10 minutes after school. The first user is a native Italian speaker in her 2nd year (Jahrgangsstufe 2) at a Berlin state European school (Staatliche Europa-Schule Berlin, German–Italian). Her brother will use it too, and later other kids learning German.
 
-She can read aloud, but slowly (her teacher noticed this too), and loses the meaning in two places: single words she doesn't know, and long sentences. Slow reading feeds both: when every word takes effort, the start of a long sentence is forgotten by the end. So the main thing the app measures is **fluency**: how long each word and each sentence takes her, and where she stops. Version 1 covers reading only. Math word problems come later as a separate section.
+She can read aloud, but slowly (her teacher noticed this too), and loses the meaning in two places: single words she doesn't know, and long sentences. Slow reading feeds both: when every word takes effort, the start of a long sentence is forgotten by the end. So the main thing the app measures is **fluency**: how long each word and each sentence takes her, and where she stops. At her school, children learn to read in their first language first, and German reading starts only once that is secure, so slow German reading in year 2 is expected for her group, not a sign she is behind (see Curriculum basis). Version 1 covers reading only. Math word problems come later as a separate section.
 
 ## Core rule: she reads first
 
@@ -25,7 +25,7 @@ One parent account holds a profile per child, like profiles in a streaming app.
 - The start screen shows each child's hero; the child clicks theirs.
 - Each profile keeps its own hero, outfits, stars, story chapter and word list.
 - Each profile has its own settings: story level, help language (Italian first, others later) and session length.
-- Each profile also records **birth month and year, school year, native language(s) and type of school** (for example Italian–German bilingual). These are collected from the start for the peer baseline (see Measuring progress), because they can't be filled in afterwards.
+- Each profile also records **birth month and year, school year, native language(s), type of school** (for example Italian–German bilingual), **whether German is the child's first or partner language, and when German reading started**. These are collected from the start for the peer baseline (see Measuring progress), because they can't be filled in afterwards.
 - The parent view sits behind a 4-digit PIN.
 
 ## The character
@@ -56,7 +56,7 @@ Rough timing: hello 1 minute, reading about 5, questions 2–3, stars and dressi
 Claude writes a new, simple story for every session, as one continuing adventure starring the child's own hero.
 
 - **Length:** 3–4 pages of 2–4 short sentences each (starting values, to tune with her).
-- **Level:** common, concrete words and mostly simple sentences, plus one or two longer sentences per story to practise chunking.
+- **Level:** common, concrete words and mostly simple sentences, plus one or two longer sentences per story to practise chunking. The starting level follows the curriculum that applies to the child: for her, German as a partner language, level A/B, partly C (see Curriculum basis). It adapts from there.
 - **One call, everything included:** the story comes back as JSON with the pages, 2–3 questions with answer choices, and a glossary of hard words (simple German explanation, syllables, Italian translation). Help then opens instantly, with no extra AI call.
 - **Practice:** words she tapped before come back in later stories.
 - **Continuity:** each request sends the hero, a summary of the last chapter and the child's interests, so the adventure carries on.
@@ -117,6 +117,35 @@ A page per child, behind the PIN, that shows what to practise next.
 - **Hard sentences:** the sentences she chunked most.
 - **Settings:** story level, help language, session length, daily limit.
 
+## Curriculum basis (Berlin)
+
+Checked on Nov 27, 2026 against the official documents listed below.
+
+- **German is her partner language.** At Berlin's state European schools (SESB), German lessons are taught in separate groups by first language until year 8. For a child whose first language is Italian, German is the *partner language* (her second language). It has its own curriculum, *Rahmenlehrplan Teil C Partnersprache SESB* (2019), which replaces the normal German curriculum for years 1–8.
+- **Reading starts in the first language.** Children learn to read in their first language first. German reading is introduced once that is secure; the German and Italian teachers decide when. In years 1–2 the guideline is about 5 German and 7 Italian lessons a week.
+- **Target at the end of year 2** (the end of the *Schulanfangsphase*, years 1–2): **levels A and B, partly C.** For reading in the partner language this means she can:
+  - recognise, read aloud and understand simple words, sentences and phrases she knows from daily life or class, with pictures if needed;
+  - use pictures and symbols to find her way, and recognise words at a glance;
+  - split short sentences into meaningful chunks, and increasingly read sentences that continue onto the next line;
+  - read short, simple texts aloud with expression;
+  - use the title, pictures and what she already knows to guess what a text is about;
+  - find information stated directly in the text, and check statements about it at word and sentence level;
+  - partly (level C, the main target for years 3–4): name and describe characters and places, read short texts on familiar topics with known words sentence by sentence, and retell the content with the help of questions.
+- **Fluency as its own goal** ("structure sentences and read ahead") starts at level D, the target for year 6 in her curriculum.
+- **No official speed target for year 2.** The only Berlin figure is about 100 words per minute from year 3, on practised texts, for children in the normal German curriculum. It doesn't apply to her: her speed is compared with her own, and later with similar children (see Peer baseline). Berlin's own guidance also recommends measuring progress with the same text each time, as the benchmark texts do.
+- **Model texts:** Berlin's fluency practice material for years 1–2 (LISUM, level B) uses texts of about 50, 75 and 100 words: simple statements, questions and exclamations, a few longer sentences, words from the basic vocabulary for years 1–4 (*Grundwortschatz 1–4*), lots of repetition, compound words, and syllable marking.
+- **Other children:** children with German as their first language follow the normal curriculum (*Rahmenlehrplan Teil C Deutsch*), which has the same level letters but harder content. Benchmark texts and peer groups keep the two apart.
+
+Sources:
+
+- [Staatliche Europa-Schule Berlin: overview and schools](https://www.berlin.de/sen/bildung/schule/besondere-schulangebote/staatliche-europaschule/)
+- [SESB rules (Rahmenvorgaben), sections V–VII](https://www.berlin.de/sen/bildung/schule/besondere-schulangebote/staatliche-europaschule/rahmenvorgaben-sesb.pdf)
+- [SESB weekly lessons, primary years (Anlage 6)](https://www.berlin.de/sen/bildung/schule/besondere-schulangebote/staatliche-europaschule/anlage-6-sesb-stundentafel-primarstufe.pdf)
+- [Curriculum: German as partner language (Teil C Partnersprache SESB, 2019), pages 12 and 16–17](https://www.berlin.de/sen/bildung/unterricht/faecher-rahmenlehrplaene/rahmenlehrplaene/rlp_teil_c_ps_sesb-2019.pdf)
+- [Normal German curriculum (Teil C Deutsch)](https://bildungsserver.berlin-brandenburg.de/fileadmin/bbb/unterricht/rahmenlehrplaene/Rahmenlehrplanprojekt/amtliche_Fassung/Teil_C_Deutsch_2024_02_28.pdf)
+- [Berlin reading-fluency handout (Berliner Leseband)](https://bildungsserver.berlin-brandenburg.de/fileadmin/bbb/themen/sprachbildung/Durchgaengige_Sprachbildung/ZeS/Fortbildungsangebote/Handreichung_Leseband_-_final.pdf)
+- [Fluency practice material for years 1–2 (level B)](https://bildungsserver.berlin-brandenburg.de/fileadmin/bbb/themen/sprachbildung/Lesecurriculum/Lesefluessigkeit/Lesefluessigkeit_Trainingspaket_B_mitSilbenmarkierung_2024.pdf)
+
 ## Measuring progress
 
 Compare her with herself: a baseline from her first week, then one fair check a month, so you can see whether she reads faster and understands more, not just whether she collects outfits.
@@ -134,8 +163,9 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 - **Baseline:** the average of her first 5 sessions.
 - **Monthly check (benchmark text):** once a month, one of a small set of fixed benchmark texts for her school year: the same texts for every child, written and reviewed once, not generated per child. Daily stories differ per child and get harder as she improves, so only the benchmark texts compare like with like: with her own earlier readings and, later, with other children. Only the hero's name changes, so to her it looks like part of her adventure; the name is left out of the timing.
 - **Writing the benchmark texts:** we write them ourselves, not Claude at session time.
-  - Three per school year (autumn, winter, spring), each about the length of a daily story at the starting level: 3–4 pages of 2–4 short sentences, with one or two longer sentences.
-  - Common, concrete words, a neutral topic, a `{hero}` slot for the hero's name, and 2–3 questions with answer choices.
+  - Three per school year (autumn, winter, spring), and a separate set for each curriculum: German as a partner language (her) and German as a first language. For year 2, about 50–75 words each, split into 3–4 short pages, with one or two longer sentences (Berlin's own year 1–2 practice texts are 50–100 words).
+  - Written to the curriculum level for the end of that year: for her, partner language level A/B, partly C (see Curriculum basis).
+  - Common, concrete words, mostly from the basic vocabulary for years 1–4, a neutral topic, a `{hero}` slot for the hero's name, and 2–3 questions with answer choices.
   - A native German speaker (for example her teacher) checks each text before it's used.
   - Once a text has been read by any child it never changes; a correction becomes a new version, so old and new readings are never mixed.
 - **In the parent view:** one line per measure, month by month, starting from the baseline.
@@ -146,7 +176,7 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 
 Where the line between fluent and not fluent lies is hard to define for children reading in a second language, and published norms are mostly for native speakers. Once enough children use the app, it can build its own: how fast children of the same school year and native language read the same benchmark texts.
 
-- **Compare like with like:** same benchmark texts, same school year, same time of year (autumn, winter, spring), same native language. Age is a secondary filter.
+- **Compare like with like:** same benchmark texts, same school year, same time of year (autumn, winter, spring), same native language, German as a first or partner language, and roughly the same time since German reading started. Age is a secondary filter.
 - **Enough children first:** show a group only once it has about 20 children or more. Until then, fall back to a wider group (for example school year only), and say which group is used.
 - **What is compared:** overall fluency on the benchmark texts (syllables per second, share of time paused). The slow-word marks stay based on each child's own pace within the sentence.
 - **For parents only:** for example "Compared with 34 children in 2nd year who speak Italian at home: about average." The child never sees it.
@@ -193,7 +223,7 @@ The browser reads and writes progress straight to Supabase; row-level security k
 
 | Table | Holds |
 | --- | --- |
-| children | name, parent, story level, help language, session length, birth month and year, school year, native language(s), school type, peer-comparison opt-in yes/no |
+| children | name, parent, story level, help language, session length, birth month and year, school year, native language(s), school type, German as first or partner language, when German reading started, peer-comparison opt-in yes/no |
 | benchmark_texts | school year, time of year, text, version |
 | heroes | child, animal, colours, name, items worn |
 | items | catalogue: name, slot (head, face, back, feet), star price |
@@ -237,7 +267,7 @@ Keep dependencies updated with Dependabot on the GitHub repo, and add a security
 Build one milestone at a time, and test each with her before starting the next. Export this doc as Markdown, put it in the repo as the spec, and point Claude Code at one milestone per session.
 
 1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it.)*
-2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles (including birth month and year, school year, native language and school type), PIN.
+2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles (including birth month and year, school year, native language, school type, German as first or partner language, and when German reading started), PIN.
 3. **Story engine:** a server route that calls Claude and returns the story JSON, saved in Supabase.
 4. **Reading screen:** pages, the Scribe checks (did she finish, word timings and fluency), help locked until she has read the page, word help with her hard words first, chunking.
 5. **Questions and stars.**
@@ -261,4 +291,7 @@ Open questions:
 - [ ] Should you approve each story before she reads it, or only see it afterwards?
 - [ ] Is the PC microphone good enough, or is a headset needed?
 - [ ] Working name for the app.
-- [x] Who writes the benchmark texts? We do (decided Nov 27, 2026; see Measuring progress). Still open: could her teacher check them?
+- [x] Who writes the benchmark texts? We do (decided Nov 27, 2026; see Measuring progress). Her teacher will be asked to check them.
+- [ ] Ask her teacher: when did German reading start for her group?
+- [ ] Ask her teacher: which German reading materials does the class use?
+- [ ] Ask her teacher: is she in the Italian language group for German?
