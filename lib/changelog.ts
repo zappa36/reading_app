@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-27T21:42:33Z",
+    title: "Draft benchmark texts for year 2",
+    details: [
+      "Three short German texts for autumn, winter and spring (about 62 words each), with English translations and three questions each.",
+      "They follow the same pattern and are measured to be equally hard, so readings across the year can be compared.",
+      "Status: draft v0.1, waiting for her teacher's check. Saved in the project as content/benchmarks/year-2.md.",
+    ],
+  },
+  {
     time: "2026-11-27T21:37:30Z",
     title: "Spec: her languages",
     details: [
