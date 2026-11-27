@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import {
   analyse,
@@ -8,6 +8,7 @@ import {
   keytermsFor,
   toCsv,
   type Attempt,
+  type Fluency,
   type ScribeResult,
   type WordMatch,
 } from "@/lib/compare";
@@ -127,22 +128,30 @@ export default function SpeechTestPage() {
     const header = [
       "attempt", "time", "language", "sentence_no", "sentence", "note", "recording_s",
       "scribe_hints_pct", "scribe_plain_pct", "browser_pct",
-      "reading_s", "wpm", "pauses_over_1s", "pause_details", "possible_hard_words",
-      "expected_s", "spoke_scribe_s", "spoke_loudness_s",
-      "read_check_scribe", "read_check_loudness",
+      "reading_s", "wpm", "syllables_per_s", "paused_pct", "longest_pause_s", "longest_pause_before",
+      "pauses_over_1s", "word_timings_s", "possible_hard_words",
+      "finished", "finished_backup_loudness", "expected_s", "spoke_loudness_s",
       "scribe_hints_text", "scribe_plain_text", "browser_text",
     ];
     const rows = attempts.map((a, i) => {
       const r = analyse(a, SETTINGS);
+      const f = r.fluency;
       return [
         i + 1, new Date(a.createdAt).toLocaleString(), a.language, a.sentenceIndex + 1, a.sentence, a.note,
         fmt(a.recordingSeconds),
         r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
-        fmt(r.timing?.readingSeconds), fmt(r.timing?.wpm, 0), r.timing?.pauses.length ?? "",
-        r.timing?.pauses.map((p) => `after ${p.after}: ${fmt(p.seconds)}s`).join("; ") ?? "",
+        fmt(f?.readingSeconds), fmt(f?.wpm, 0), fmt(f?.syllablesPerSecond),
+        f ? Math.round(f.pausedShare * 100) : "", fmt(f?.longestPause?.seconds), f?.longestPause?.before ?? "",
+        f?.pauses.map((p) => `before ${p.before}: ${fmt(p.seconds)}s`).join("; ") ?? "",
+        f?.timeline
+          .map((w) =>
+            w.start === null || w.end === null
+              ? `${w.word} ?`
+              : `${w.word} ${fmt(w.end - w.start)}${w.slow ? " (slow)" : ""}`,
+          )
+          .join(" | ") ?? "",
         r.hardWords?.map(describeHardWord).join(" | ") ?? "",
-        fmt(r.expectedSeconds), fmt(r.timing?.scribeSpokenSeconds), fmt(a.loudnessSpokenSeconds),
-        yesNo(r.readCheckScribe), yesNo(r.readCheckLoudness),
+        yesNo(r.finished), yesNo(r.readCheckLoudness), fmt(r.expectedSeconds), fmt(a.loudnessSpokenSeconds),
         a.scribeHints.ok ? a.scribeHints.text : `ERROR: ${a.scribeHints.error}`,
         a.scribePlain.ok ? a.scribePlain.text : `ERROR: ${a.scribePlain.error}`,
         a.browser.ok ? a.browser.text : `ERROR: ${a.browser.error}`,
@@ -266,12 +275,11 @@ export default function SpeechTestPage() {
                   <th>Browser</th>
                   <th>Reading s</th>
                   <th>wpm</th>
-                  <th>Pauses &gt;1s</th>
+                  <th>Syll/s</th>
+                  <th>Paused</th>
+                  <th>Longest pause</th>
                   <th>Hard words</th>
-                  <th>Expected s</th>
-                  <th>Spoke s (Scribe)</th>
-                  <th>Spoke s (loudness)</th>
-                  <th>Has read?</th>
+                  <th>Finished?</th>
                 </tr>
               </thead>
               <tbody>
@@ -290,16 +298,13 @@ export default function SpeechTestPage() {
                       <td>{pct(r.scribeHints)}</td>
                       <td>{pct(r.scribePlain)}</td>
                       <td>{pct(r.browser)}</td>
-                      <td>{fmt(r.timing?.readingSeconds)}</td>
-                      <td>{fmt(r.timing?.wpm, 0)}</td>
-                      <td>{r.timing?.pauses.length ?? "–"}</td>
+                      <td>{fmt(r.fluency?.readingSeconds)}</td>
+                      <td>{fmt(r.fluency?.wpm, 0)}</td>
+                      <td>{fmt(r.fluency?.syllablesPerSecond)}</td>
+                      <td>{r.fluency ? `${Math.round(r.fluency.pausedShare * 100)}%` : "–"}</td>
+                      <td>{r.fluency?.longestPause ? `${fmt(r.fluency.longestPause.seconds)} s` : "–"}</td>
                       <td>{r.hardWords?.length ?? "–"}</td>
-                      <td>{fmt(r.expectedSeconds)}</td>
-                      <td>{fmt(r.timing?.scribeSpokenSeconds)}</td>
-                      <td>{fmt(a.loudnessSpokenSeconds)}</td>
-                      <td>
-                        {yesNo(r.readCheckScribe)} / {yesNo(r.readCheckLoudness)}
-                      </td>
+                      <td>{yesNo(r.finished)}</td>
                     </tr>
                   );
                 })}
@@ -308,8 +313,8 @@ export default function SpeechTestPage() {
           </div>
         )}
         <p className="muted small">
-          Click a row to see its details. &quot;Has read?&quot; is Scribe / loudness timer. Results are
-          kept in this browser only; audio is never saved.
+          Click a row to see its details. Paused = share of reading time spent in pauses over{" "}
+          {SETTINGS.pauseSeconds} s. Results are kept in this browser only; audio is never saved.
         </p>
       </section>
     </main>
@@ -338,7 +343,9 @@ function AttemptDetails({
   audioUrl: string | null;
 }) {
   const r = analyse(a, SETTINGS);
+  const f = r.fluency;
   const needed = r.expectedSeconds * SETTINGS.readCheckShare;
+  const lastWordHeard = r.scribeHints?.words.filter((w) => w.text.replace(/[^\p{L}\p{N}]/gu, "")).at(-1)?.matched;
   const services = [
     { label: "Scribe with hints", result: a.scribeHints, match: r.scribeHints },
     { label: "Scribe, no hints", result: a.scribePlain, match: r.scribePlain },
@@ -390,9 +397,46 @@ function AttemptDetails({
         (case and punctuation ignored).
       </p>
 
+      <h3>Fluency</h3>
+      {f ? (
+        <>
+          <Timeline fluency={f} lang={a.language} />
+          <p className="muted small">
+            Each block is one word, as wide as the time it took. <span className="key slow">Orange</span> = much
+            slower than the reader&apos;s other words in this sentence. Dotted line = pause.
+          </p>
+          <ul>
+            <li>
+              Reading time (first to last word): <b>{fmt(f.readingSeconds)} s</b> →{" "}
+              <b>{fmt(f.wpm, 0)} words per minute</b>, <b>{fmt(f.syllablesPerSecond)} syllables per second</b>
+            </li>
+            <li>
+              Time spent in pauses over {SETTINGS.pauseSeconds} s: <b>{Math.round(f.pausedShare * 100)}%</b>
+              {f.pauses.length > 0 &&
+                ` (${f.pauses.map((p) => `before “${p.before}” ${fmt(p.seconds)} s`).join(", ")})`}
+            </li>
+            <li>
+              Longest pause:{" "}
+              {f.longestPause ? (
+                <>
+                  <b>{fmt(f.longestPause.seconds)} s</b>, before “{f.longestPause.before}”
+                </>
+              ) : (
+                "–"
+              )}
+            </li>
+            <li className="muted small">
+              Timings from {f.source}. Recording length {fmt(a.recordingSeconds)} s.
+            </li>
+          </ul>
+        </>
+      ) : (
+        <p className="muted">No word timings (Scribe heard no words or failed).</p>
+      )}
+
       <h3>Possible hard words</h3>
       {r.hardWords === null ? (
-        <p className="muted">Not available: Scribe without hints failed.</p>
+        <p className="muted">Not available: Scribe failed.</p>
       ) : r.hardWords.length === 0 ? (
         <p className="muted">None found: every word was read smoothly.</p>
       ) : (
@@ -403,9 +447,9 @@ function AttemptDetails({
               <span className="muted">
                 {" "}
                 {[
-                  h.notRecognised && "not recognised",
                   h.slowSeconds !== null && `slow (${fmt(h.slowSeconds)} s)`,
                   h.pauseBeforeSeconds !== null && `pause before (${fmt(h.pauseBeforeSeconds)} s)`,
+                  h.notRecognised && "not recognised by Scribe without hints",
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -415,45 +459,64 @@ function AttemptDetails({
         </ul>
       )}
       <p className="muted small">
-        From Scribe without hints: words it didn&apos;t recognise, words that took much longer than the
-        other words, and words the reader stopped before. These are only clues: ask her what the words
-        mean and write it in the note.
+        Slow words and words the reader stopped before, plus words Scribe without hints didn&apos;t
+        recognise (a minor clue). These are only clues: ask her what the words mean and write it in the
+        note.
       </p>
 
-      <h3>Timing</h3>
-      {r.timing ? (
-        <ul>
-          <li>
-            Reading time (first to last word): <b>{fmt(r.timing.readingSeconds)} s</b> →{" "}
-            <b>{fmt(r.timing.wpm, 0)} words per minute</b>
-          </li>
-          <li>
-            Pauses over {SETTINGS.pauseSeconds} s:{" "}
-            {r.timing.pauses.length === 0
-              ? "none"
-              : r.timing.pauses.map((p) => `after “${p.after}” ${fmt(p.seconds)} s`).join(", ")}
-          </li>
-          <li className="muted small">Timings from {r.timing.source}. Recording length {fmt(a.recordingSeconds)} s.</li>
-        </ul>
-      ) : (
-        <p className="muted">No word timings (Scribe heard no words or failed).</p>
-      )}
-
-      <h3>Has she read? (version 1 check)</h3>
+      <h3>Finished reading?</h3>
       <ul>
         <li>
-          Expected reading time at {SETTINGS.expectedWordsPerMinute} wpm: <b>{fmt(r.expectedSeconds)} s</b>; the
-          check needs {Math.round(SETTINGS.readCheckShare * 100)}% = {fmt(needed)} s of speaking.
+          Scribe with hints heard <b>{pct(r.scribeHints)}</b> of the words
+          {lastWordHeard === undefined ? "" : lastWordHeard ? ", including the last one" : ", but not the last one"}{" "}
+          → <b>{yesNo(r.finished)}</b>
+          <span className="muted small">
+            {" "}
+            (needs {Math.round(SETTINGS.finishedShare * 100)}% and the last word)
+          </span>
         </li>
-        <li>
-          Spoke, from Scribe (reading time minus long pauses): <b>{fmt(r.timing?.scribeSpokenSeconds)} s</b> →{" "}
-          <b>{yesNo(r.readCheckScribe)}</b>
-        </li>
-        <li>
-          Spoke, from the loudness timer (no AI): <b>{fmt(a.loudnessSpokenSeconds)} s</b> →{" "}
-          <b>{yesNo(r.readCheckLoudness)}</b>
+        <li className="muted">
+          Backup if Scribe fails, the loudness timer: spoke {fmt(a.loudnessSpokenSeconds)} s of the {fmt(needed)} s
+          needed → {yesNo(r.readCheckLoudness)}
         </li>
       </ul>
     </section>
+  );
+}
+
+function Timeline({ fluency, lang }: { fluency: Fluency; lang: Language }) {
+  const items: ReactNode[] = [];
+  fluency.timeline.forEach((w, i) => {
+    if (w.gapBefore !== null && w.gapBefore >= 0.15) {
+      const long = w.gapBefore > SETTINGS.pauseSeconds;
+      items.push(
+        <div
+          key={`g${i}`}
+          className={`gap${long ? " long" : ""}`}
+          style={{ flexGrow: w.gapBefore }}
+          title={`pause ${fmt(w.gapBefore)} s`}
+        >
+          {long && <span>{fmt(w.gapBefore)} s</span>}
+        </div>,
+      );
+    }
+    const found = w.start !== null && w.end !== null;
+    const seconds = found ? w.end! - w.start! : 0;
+    items.push(
+      <div
+        key={`w${i}`}
+        className={`blk${w.slow ? " slow" : ""}${found ? "" : " missing"}`}
+        style={{ flexGrow: seconds }}
+        title={found ? `${w.word}: ${fmt(seconds)} s, ${w.syllables} syllable(s)` : `${w.word}: not found`}
+      >
+        <b>{w.word}</b>
+        <span>{found ? `${fmt(seconds)} s` : "?"}</span>
+      </div>,
+    );
+  });
+  return (
+    <div className="timeline" lang={lang}>
+      {items}
+    </div>
   );
 }

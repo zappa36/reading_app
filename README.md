@@ -29,17 +29,24 @@ A **Deutsch / English** switch at the top changes the sentences and the language
 services listen for. The English sentences are translations of the German ones, so a
 parent who doesn't read German can try the page.
 
-Plus a **loudness timer** (no AI) that counts how long someone spoke, which is the cheap
-"she has read" check planned for version 1.
+Each attempt shows:
 
-Each attempt shows the words recognised (green) and missed (red), the % recognised, reading
-time and words per minute, pauses over 1 second, and spoke-vs-expected time. All attempts
-are listed in a table with a CSV export.
+- **Recognition:** the words each service recognised (green) and missed (red).
+- **Fluency**, the main measure: a timeline with one block per word, as wide as the time it
+  took (slow words in orange, pauses as dotted gaps), plus words per minute, syllables per
+  second, the share of time spent in pauses over 1 second, and the longest pause. Timings come
+  from Scribe with hints, which finds the most words.
+- **Possible hard words:** slow words, words the reader stopped before, and words Scribe
+  without hints didn't recognise.
+- **Finished reading?:** Scribe with hints heard most of the words, including the last one.
+  A loudness timer (no AI) is shown as the backup check if Scribe fails.
+
+All attempts are listed in a table with a CSV export (including every word's timing).
 
 ## Change the sentences
 
-Edit [`lib/sentences.ts`](lib/sentences.ts) (German and English lists). The expected reading speed, the
-pass share for the "has read" check and the pause length are set there too.
+Edit [`lib/sentences.ts`](lib/sentences.ts) (German and English lists). The "finished" share, the slow-word factor, the
+pause length and the backup loudness check are set there too.
 
 ## Privacy
 

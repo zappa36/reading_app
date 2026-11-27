@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   analyse,
+  countSyllables,
   describeHardWord,
   findHardWords,
   keytermsFor,
@@ -11,14 +12,19 @@ import {
   toCsv,
   type Attempt,
 } from "./compare.ts";
+import type { Settings } from "./sentences.ts";
 
-const settings = {
-  expectedWordsPerMinute: 60,
-  readCheckShare: 0.6,
+const settings: Settings = {
+  finishedShare: 0.8,
   pauseSeconds: 1.0,
   slowWordFactor: 2,
+  expectedWordsPerMinute: 60,
+  readCheckShare: 0.6,
   maxRecordingSeconds: 120,
 };
+
+const close = (actual: number | null | undefined, expected: number) =>
+  assert.ok(actual != null && Math.abs(actual - expected) < 0.01, `${actual} ≈ ${expected}`);
 
 test("normalizeWord ignores case and punctuation, keeps umlauts", () => {
   assert.equal(normalizeWord("Garten."), "garten");
@@ -64,109 +70,110 @@ test("keytermsFor gives unique words without punctuation", () => {
   ]);
 });
 
+test("countSyllables counts vowel groups (German) and handles silent e (English)", () => {
+  const de = ["Oma", "backt", "einen", "großen", "Kuchen.", "spielt", "Schule", "schläft"];
+  assert.deepEqual(de.map((w) => countSyllables(w, "de")), [2, 1, 2, 2, 2, 1, 2, 1]);
+  const en = ["the", "cake", "little", "playing", "sleeping", "goes", "brother", "sofa"];
+  assert.deepEqual(en.map((w) => countSyllables(w, "en")), [1, 1, 2, 2, 2, 1, 2, 2]);
+});
+
+// Oma, backt, einen, großen at 0.2 s per syllable; a 1.6 s pause; then
+// "Kuchen" takes 2 s for 2 syllables.
+const timedWords = [
+  { text: "Oma", start: 0.5, end: 0.9 },
+  { text: "backt", start: 1.0, end: 1.2 },
+  { text: "einen", start: 1.3, end: 1.7 },
+  { text: "großen", start: 1.8, end: 2.2 },
+  { text: "Kuchen.", start: 3.8, end: 5.8 },
+];
+
 function attempt(overrides: Partial<Attempt> = {}): Attempt {
   return {
     id: "a1",
     createdAt: "2026-11-27T10:00:00.000Z",
     language: "de",
-    sentenceIndex: 0,
-    sentence: "Der Hund spielt im Garten.",
+    sentenceIndex: 1,
+    sentence: "Oma backt einen großen Kuchen.",
     note: "PC mic",
-    recordingSeconds: 8,
+    recordingSeconds: 7,
     loudnessSpokenSeconds: 4,
-    scribeHints: { ok: true, text: "Der Hund spielt im Garten.", words: [] },
-    scribePlain: {
-      ok: true,
-      text: "Der Hund spielt im Garten.",
-      words: [
-        { text: "Der", start: 1.0, end: 1.4 },
-        { text: "Hund", start: 1.5, end: 2.0 },
-        { text: "spielt", start: 3.5, end: 4.0 },
-        { text: "im", start: 4.1, end: 4.3 },
-        { text: "Garten.", start: 4.4, end: 5.0 },
-      ],
-    },
-    browser: { ok: true, text: "der Hund spielt im Garten" },
+    scribeHints: { ok: true, text: "Oma backt einen großen Kuchen.", words: timedWords },
+    scribePlain: { ok: true, text: "Oma backt ein groben Kuchen.", words: [] },
+    browser: { ok: true, text: "Oma backt einen großen Kuchen" },
     ...overrides,
   };
 }
 
-test("analyse computes reading time, wpm, pauses and the read check", () => {
-  const a = analyse(attempt(), settings);
-  assert.equal(a.scribeHints?.percent, 100);
-  assert.equal(a.browser?.percent, 100);
-  assert.ok(a.timing);
-  assert.equal(a.timing.readingSeconds, 4); // 1.0 → 5.0
-  assert.equal(a.timing.wpm, 75); // 5 words in 4 s
-  assert.equal(a.timing.pauses.length, 1);
-  assert.equal(a.timing.pauses[0].after, "Hund");
-  assert.equal(a.timing.pauses[0].seconds, 1.5);
-  // spoke = reading time minus pauses over 1 s = 4 − 1.5
-  assert.ok(Math.abs(a.timing.scribeSpokenSeconds - 2.5) < 1e-9);
-  assert.equal(a.expectedSeconds, 5); // 5 words at 60 wpm
-  assert.equal(a.readCheckScribe, false); // 2.5 s < 60% of 5 s
-  assert.equal(a.readCheckLoudness, true); // 4 s ≥ 3 s
+test("analyse measures sentence fluency from Scribe with hints", () => {
+  const f = analyse(attempt(), settings).fluency;
+  assert.ok(f);
+  assert.equal(f.source, "Scribe with hints");
+  close(f.readingSeconds, 5.3); // 0.5 → 5.8
+  close(f.wpm, (5 / 5.3) * 60);
+  close(f.syllablesPerSecond, 9 / 5.3);
+  assert.deepEqual(f.pauses, [{ before: "Kuchen", seconds: f.pauses[0].seconds }]);
+  close(f.pauses[0].seconds, 1.6);
+  close(f.pausedShare, 1.6 / 5.3);
+  assert.equal(f.longestPause?.before, "Kuchen");
 });
 
-test("analyse falls back to the hinted Scribe run for timing", () => {
+test("analyse builds a word timeline and marks slow words per syllable", () => {
+  const t = analyse(attempt(), settings).fluency!.timeline;
+  assert.deepEqual(
+    t.map((w) => [w.word, w.syllables, w.slow]),
+    [
+      ["Oma", 2, false],
+      ["backt", 1, false],
+      ["einen", 2, false],
+      ["großen", 2, false],
+      ["Kuchen", 2, true],
+    ],
+  );
+  assert.equal(t[0].gapBefore, null);
+  close(t[4].gapBefore, 1.6);
+});
+
+test("analyse lists hard words: slow, pause before, and not recognised by strict Scribe", () => {
+  const hard = analyse(attempt(), settings).hardWords;
+  assert.deepEqual(hard?.map(describeHardWord), [
+    "einen (not recognised)",
+    "großen (not recognised)",
+    "Kuchen (slow, 2.0 s; pause before, 1.6 s)",
+  ]);
+});
+
+test("finished needs most words including the last one", () => {
+  assert.equal(analyse(attempt(), settings).finished, true);
+  const stoppedEarly = attempt({
+    scribeHints: { ok: true, text: "Oma backt einen großen", words: timedWords.slice(0, 4) },
+  });
+  assert.equal(analyse(stoppedEarly, settings).finished, false); // 80% but no "Kuchen"
+});
+
+test("analyse falls back to strict Scribe for timing when the hinted run failed", () => {
   const a = analyse(
     attempt({
-      scribePlain: { ok: false, error: "boom" },
-      scribeHints: {
-        ok: true,
-        text: "Der Hund",
-        words: [
-          { text: "Der", start: 0.5, end: 0.9 },
-          { text: "Hund", start: 1.0, end: 1.5 },
-        ],
-      },
+      scribeHints: { ok: false, error: "boom" },
+      scribePlain: { ok: true, text: "Oma backt einen großen Kuchen.", words: timedWords },
     }),
     settings,
   );
-  assert.equal(a.scribePlain, null);
-  assert.equal(a.timing?.readingSeconds, 1);
-  assert.equal(a.timing?.source, "Scribe with hints");
+  assert.equal(a.fluency?.source, "Scribe");
+  assert.equal(a.finished, null);
+  assert.equal(a.readCheckLoudness, true); // 4 s ≥ 60% of 5 s
 });
 
-test("findHardWords flags words not recognised, slow words and pauses before words", () => {
-  const hard = findHardWords(
-    "Oma backt einen großen Kuchen.",
+test("findHardWords finds nothing in smooth reading, and null without any Scribe result", () => {
+  const smooth = analyse(
+    attempt({ scribePlain: { ok: true, text: "Oma backt einen großen Kuchen.", words: [] } }),
     {
-      ok: true,
-      text: "Oma backt ein groben Kuchen.",
-      words: [
-        { text: "Oma", start: 0.5, end: 0.8 }, // 0.1 s per letter: her usual pace
-        { text: "backt", start: 0.9, end: 1.4 },
-        { text: "ein", start: 1.5, end: 1.7 },
-        { text: "groben", start: 1.8, end: 2.4 },
-        { text: "Kuchen.", start: 4.0, end: 6.0 }, // 1.6 s pause, then 2 s for 6 letters
-      ],
+      ...settings,
+      slowWordFactor: 100, // nothing counts as slow
+      pauseSeconds: 5, // nothing counts as a pause
     },
-    settings,
   );
-  assert.ok(hard);
-  assert.deepEqual(
-    hard.map(describeHardWord),
-    ["einen (not recognised)", "großen (not recognised)", "Kuchen (slow, 2.0 s; pause before, 1.6 s)"],
-  );
-});
-
-test("findHardWords finds nothing in smooth reading, and null when Scribe failed", () => {
-  const smooth = findHardWords(
-    "Der Hund spielt.",
-    {
-      ok: true,
-      text: "Der Hund spielt.",
-      words: [
-        { text: "Der", start: 0.5, end: 0.8 },
-        { text: "Hund", start: 0.9, end: 1.3 },
-        { text: "spielt.", start: 1.4, end: 2.0 },
-      ],
-    },
-    settings,
-  );
-  assert.deepEqual(smooth, []);
-  assert.equal(findHardWords("Der Hund", { ok: false, error: "boom" }, settings), null);
+  assert.deepEqual(smooth.hardWords, []);
+  assert.equal(findHardWords(null, null, settings), null);
 });
 
 test("toCsv escapes quotes, commas and newlines", () => {

@@ -6,13 +6,13 @@ Nov 23, 2026 · Vincenzo · updated Nov 27, 2026 after the first speech test
 
 A voice reading buddy that helps a 2nd grader read German stories and understand them, in 10 minutes after school. The first user is a native Italian speaker at an Italian–German bilingual school. Her brother will use it too, and later other kids learning German.
 
-She can read aloud, but slowly (her teacher noticed this too), and loses the meaning in two places: single words she doesn't know, and long sentences. Slow reading feeds both: when every word takes effort, the start of a long sentence is forgotten by the end. Version 1 covers reading only. Math word problems come later as a separate section.
+She can read aloud, but slowly (her teacher noticed this too), and loses the meaning in two places: single words she doesn't know, and long sentences. Slow reading feeds both: when every word takes effort, the start of a long sentence is forgotten by the end. So the main thing the app measures is **fluency**: how long each word and each sentence takes her, and where she stops. Version 1 covers reading only. Math word problems come later as a separate section.
 
 ## Core rule: she reads first
 
 The agent never reads the text for her, and never helps before she has tried. Word help, sentence chunking and hearing the text all unlock only after she has read the page or the answer choices aloud.
 
-- Each page she reads is checked twice by speech recognition (see Voice): a forgiving check confirms she read the page to the end, and a strict check shows where she struggled.
+- Each page she reads goes to speech recognition (see Voice), which confirms she read the page to the end and times every word, so the app can see where her reading was not fluent.
 - How fast she reads never matters for unlocking help. She can take as long as she needs.
 
 ## Accounts and profiles
@@ -111,7 +111,8 @@ A page per child, behind the PIN, that shows what to practise next.
 
 - **This week:** days used, minutes, pages read.
 - **Hard words:** the words tapped most, with the German explanation and Italian translation, printable for practice at home or with her teacher.
-- **Progress:** reading speed, understanding and help needed, month by month (see Measuring progress).
+- **Progress:** fluency, understanding and help needed, month by month (see Measuring progress).
+- **Slowest sentences:** the word timeline (one block per word, as wide as the time it took, with gaps for pauses) for the sentences she read least fluently this week.
 - **Hard sentences:** the sentences she chunked most.
 - **Settings:** story level, help language, session length, daily limit.
 
@@ -121,10 +122,11 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 
 | Measure | How it's calculated | Better means |
 | --- | --- | --- |
-| Reading speed | Words on the page ÷ minutes spent reading aloud, from Scribe's word timestamps (first word to last). This is her teacher's main concern. | Higher at the same story level |
+| Reading speed | Syllables per second (and words per minute), from Scribe's word timings, first word to last. This is her teacher's main concern. | Higher at the same story level |
+| Pauses | Share of reading time spent in pauses over 1 second | Lower |
 | Understanding | Share of questions right on the first try | Higher |
 | Word help | Word taps per 100 words read | Lower |
-| Hard words | Possible hard words while reading (not recognised, slow, pause before) per 100 words read | Lower |
+| Hard words | Possible hard words while reading (slow, pause before, not recognised) per 100 words read | Lower |
 | Italian help | Share of word taps that reach the Italian step | Lower: more is understood in German |
 | Story level | The level the daily stories have adapted to | Rising |
 
@@ -141,11 +143,16 @@ Test speech recognition on her voice before building anything else: it decides h
 - **The test:** record her reading 3–4 sentences from a 2nd-grade text and run them through ElevenLabs Scribe, with the browser's built-in speech recognition as a comparison. Count how many words each gets right.
 - **Tuning Scribe for her:** send the page's words as key terms, and set Italian as a secondary language, since she reads German with an Italian accent.
 - **First test results (milestone 1):** on the first real try, Scribe recognised most words while Chrome's built-in recognition got none. Confirm over more tries, but plan on Scribe only.
-- **Two checks on every page:** each page recording goes to Scribe twice, at the same time.
-  - *With the page's words as hints (forgiving): did she finish?* Help unlocks when it heard most of the page's words, including the last ones. Hints smooth over small slips, which is fine for this check.
-  - *Without hints (strict): where did she struggle?* Possible hard words are words it didn't recognise, words that took much longer than her other words (allowing for word length), and words she paused before.
-- **Reading a word is not knowing it:** German spelling is regular, so she can read a word correctly without knowing what it means. Hard words from her reading are one clue; her word taps and the questions after the story are the others.
-- **Slow reading:** slow words and pauses before words are probably a stronger clue than misread words. If she sounds a word out syllable by syllable, Scribe may split it into pieces; count it as hard, not misread. Never interrupt her mid-sentence: hard words are offered after the page.
+- **Scribe's job is to find the words and time them, not to judge pronunciation.** Scribe knows German well and quietly corrects small slips (an "a" for "ä", a wrong ending), even without hints. For a comprehension app that is fine: what matters is whether she read fluently.
+- **Two Scribe runs on every page,** at the same time:
+  - *With the page's words as hints: did she finish, and when was each word said?* Help unlocks when it heard most of the page's words (80% to start), including the last one. The hints let Scribe find more of the words, even sounded-out ones, so all timings come from this run. In the speech test, "Ku… chen" read in two pieces came back as one word lasting 1.8 s, so it was flagged as slow.
+  - *Without hints: a minor clue.* Words it doesn't recognise are added to the possible hard words.
+- **Fluency, per word:** each word's time per syllable, compared with her own usual pace in the same sentence. A word much slower than her usual pace (2× to start) is slow. A gap before a word longer than 1 second is a pause.
+- **Fluency, per sentence:** words per minute, syllables per second, the share of reading time spent in pauses, and the longest pause.
+- **Possible hard words:** slow words, words she paused before, and words strict Scribe didn't recognise.
+- **Reading a word is not knowing it:** German spelling is regular, so she can read a word fluently without knowing what it means. Hard words from her reading are one clue; her word taps and the questions after the story are the others.
+- **Check the timings:** Scribe's word timings are estimates. In the speech test, compare the word timeline with the playback before relying on it. Never interrupt her mid-sentence: hard words are offered after the page.
+- **Not measured yet:** intonation and phrasing, the other half of fluency.
 - **Fallback:** if Scribe fails, a loudness timer unlocks help once she has spoken for a set share of the page's expected reading time.
 - **The hero's voice:** ElevenLabs text-to-speech, with a friendly, slow German voice for the hero and an Italian voice for the last help step. Generate each story's audio once and cache it in Supabase Storage, so replays cost nothing.
 - **Hardware:** the PC's built-in microphone first. A headset if the test is weak.
@@ -160,7 +167,7 @@ Components:
 - **Browser on the PC:** profile picker, reading screen (story, help, questions), dressing room, parent view (behind a PIN).
 - **Vercel server routes:**
   - Story route: asks the Claude API for a story.
-  - Listen route: sends each page recording to ElevenLabs Scribe twice (with and without the page's words as hints) to check she finished and to find hard words.
+  - Listen route: sends each page recording to ElevenLabs Scribe twice (with and without the page's words as hints) to check she finished, time every word and find hard words.
   - Voice route: gets the hero's voice from ElevenLabs text-to-speech.
 - **Supabase:** Auth (parent email login), Postgres (profiles, stars, stories), row-level security (each parent sees only their own kids).
 - **Connections:** the reading screen calls the Vercel routes; each route calls its AI service; the browser saves progress and stars to Supabase; the story route saves stories to Supabase.
@@ -174,9 +181,10 @@ The browser reads and writes progress straight to Supabase; row-level security k
 | items | catalogue: name, slot (head, face, back, feet), star price |
 | owned_items | which child owns which item |
 | stories | child, chapter, world, story JSON (pages, questions, glossary) |
-| sessions | child, date, minutes, pages read, words read, seconds reading aloud, stars earned, monthly check yes/no |
+| sessions | child, date, minutes, pages read, words read, seconds reading aloud, syllables per second, share of time paused, stars earned, monthly check yes/no |
+| sentence_timings | child, story, sentence, word timings (word, start, end), date |
 | word_lookups | child, word, help step reached, date |
-| hard_words | child, story, word, reason (not recognised, slow, pause before), date |
+| hard_words | child, story, word, reason (slow, pause before, not recognised), date |
 | answers | child, story, question, right on first try |
 
 ## Privacy
@@ -212,7 +220,7 @@ Build one milestone at a time, and test each with her before starting the next. 
 1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it.)*
 2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles, PIN.
 3. **Story engine:** a server route that calls Claude and returns the story JSON, saved in Supabase.
-4. **Reading screen:** pages, the two Scribe checks (did she finish, where did she struggle), help locked until she has read the page, word help with her hard words first, chunking.
+4. **Reading screen:** pages, the Scribe checks (did she finish, word timings and fluency), help locked until she has read the page, word help with her hard words first, chunking.
 5. **Questions and stars.**
 6. **Hero creator and dressing room.**
 7. **Parent view, with the progress chart and the monthly check story.**

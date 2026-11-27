@@ -30,16 +30,18 @@ export const LANGUAGES: Record<
 };
 
 export const SETTINGS = {
-  // How fast a sentence "should" be read, used for the expected reading time.
-  expectedWordsPerMinute: 60,
-  // The "she has read" check passes when she spoke for at least this share
-  // of the expected reading time (0.6 = 60%).
-  readCheckShare: 0.6,
+  // "Finished reading?": Scribe with hints must hear at least this share of
+  // the words (0.8 = 80%), including the last word.
+  finishedShare: 0.8,
   // Gaps between words longer than this count as pauses.
   pauseSeconds: 1.0,
-  // A word counts as slow if it took this many times longer than her usual
-  // pace in the sentence (allowing for word length).
+  // A word counts as slow if it took this many times longer per syllable
+  // than her usual pace in the sentence.
   slowWordFactor: 2,
+  // Backup check if Scribe fails (loudness timer): she spoke for at least
+  // readCheckShare of the time the sentence takes at expectedWordsPerMinute.
+  expectedWordsPerMinute: 60,
+  readCheckShare: 0.6,
   // Recording stops by itself after this long.
   maxRecordingSeconds: 120,
 };

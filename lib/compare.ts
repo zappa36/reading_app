@@ -22,7 +22,7 @@ export type Attempt = {
   loudnessSpokenSeconds: number;
   scribeHints: ScribeResult; // Scribe with the sentence's words as key terms
   scribePlain: ScribeResult; // Scribe without key terms
-  browser: BrowserResult; // browser's built-in recognition (de-DE)
+  browser: BrowserResult; // browser's built-in recognition
 };
 
 /** Lowercase, drop punctuation, treat ß as ss. Umlauts are kept. */
@@ -36,6 +36,11 @@ export function normalizeWord(word: string): string {
 
 function splitWords(text: string): string[] {
   return text.split(/\s+/).filter(Boolean);
+}
+
+/** A word without the punctuation around it. */
+function bare(word: string): string {
+  return word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 }
 
 export type WordMatch = { text: string; matched: boolean };
@@ -98,7 +103,7 @@ export function matchWords(
 /** The sentence's words, without punctuation and duplicates, for Scribe's key terms. */
 export function keytermsFor(sentence: string): string[] {
   const terms = splitWords(sentence)
-    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
+    .map(bare)
     .map((w) => w.replace(/[<>{}[\]\\]/g, "").slice(0, 50))
     .filter(Boolean);
   return [...new Set(terms)];
@@ -108,12 +113,20 @@ export function wordCount(sentence: string): number {
   return splitWords(sentence).map(normalizeWord).filter(Boolean).length;
 }
 
-export type HardWord = {
-  word: string;
-  notRecognised: boolean; // Scribe without hints didn't hear this word
-  slowSeconds: number | null; // the word took much longer than her other words
-  pauseBeforeSeconds: number | null; // she stopped before this word
-};
+/**
+ * Rough syllable count from groups of vowels. Good enough for German. For
+ * English, a final silent "e" is dropped and "y" before a vowel counts as a
+ * consonant.
+ */
+export function countSyllables(word: string, language: Language): number {
+  let w = normalizeWord(word);
+  if (!w) return 0;
+  if (language === "en") {
+    w = w.replace(/y(?=[aeiou])/g, "j");
+    if (/[^aeiouy]e$/.test(w) && !/[^aeiouy]le$/.test(w)) w = w.slice(0, -1);
+  }
+  return Math.max(1, w.match(/[aeiouyäöü]+/g)?.length ?? 0);
+}
 
 function timed(w: ScribeWord): w is { text: string; start: number; end: number } {
   return typeof w.start === "number" && typeof w.end === "number";
@@ -126,142 +139,190 @@ function median(values: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-/**
- * Words she may find hard, from the strict Scribe run (no hints): words it
- * didn't recognise, words that took much longer than her other words
- * (allowing for word length), and words she paused before.
- * Returns null if that Scribe run failed.
- */
-export function findHardWords(
+export type TimelineWord = {
+  word: string; // without punctuation
+  syllables: number;
+  start: number | null; // null when Scribe didn't find the word
+  end: number | null;
+  gapBefore: number | null; // silence between the previous word and this one
+  slow: boolean; // much slower per syllable than her usual pace in this sentence
+};
+
+/** Each word of the sentence with when she started and finished saying it. */
+export function wordTimeline(
   sentence: string,
-  scribe: ScribeResult,
+  words: ScribeWord[],
+  language: Language,
   settings: Settings,
-): HardWord[] | null {
-  if (!scribe.ok) return null;
-  const display = splitWords(sentence);
-  const exp = display.map(normalizeWord);
-  const heard = scribe.words
+): TimelineWord[] {
+  const display = splitWords(sentence).filter((w) => normalizeWord(w) !== "");
+  const heard = words
     .map((w) => ({ w, norm: normalizeWord(w.text) }))
     .filter((h) => h.norm !== "");
   const map = align(
-    exp,
+    display.map(normalizeWord),
     heard.map((h) => h.norm),
   );
 
-  // Her usual pace in this sentence: median seconds per letter.
-  const perLetter: number[] = [];
-  map.forEach((j, i) => {
-    const w = j >= 0 ? heard[j].w : null;
-    if (w && timed(w)) perLetter.push((w.end - w.start) / exp[i].length);
+  const timeline: TimelineWord[] = display.map((d, i) => {
+    const j = map[i];
+    const w = j >= 0 && timed(heard[j].w) ? (heard[j].w as { start: number; end: number }) : null;
+    const prev = w && j > 0 ? heard[j - 1].w : null;
+    return {
+      word: bare(d),
+      syllables: countSyllables(d, language),
+      start: w?.start ?? null,
+      end: w?.end ?? null,
+      gapBefore: w && prev && timed(prev) ? Math.max(0, w.start - prev.end) : null,
+      slow: false,
+    };
   });
-  const usual = median(perLetter);
+
+  const perSyllable = (t: TimelineWord) => (t.end! - t.start!) / t.syllables;
+  const found = timeline.filter((t) => t.start !== null && t.end !== null);
+  const usual = median(found.map(perSyllable));
+  if (usual !== null) {
+    for (const t of found) {
+      t.slow = t.end! - t.start! >= 0.5 && perSyllable(t) > settings.slowWordFactor * usual;
+    }
+  }
+  return timeline;
+}
+
+export type Pause = { before: string; seconds: number };
+
+export type Fluency = {
+  source: "Scribe with hints" | "Scribe";
+  readingSeconds: number; // first word start → last word end
+  wpm: number | null;
+  syllablesPerSecond: number | null;
+  pauses: Pause[]; // pauses over settings.pauseSeconds, with the word that came after
+  pausedShare: number; // share of the reading time spent in those pauses
+  longestPause: Pause | null; // the longest gap between two words, any length
+  timeline: TimelineWord[];
+};
+
+function fluencyFrom(
+  a: Attempt,
+  words: ScribeWord[],
+  settings: Settings,
+  source: Fluency["source"],
+): Fluency | null {
+  const t = words.filter(timed);
+  if (t.length === 0) return null;
+  const readingSeconds = t[t.length - 1].end - t[0].start;
+  const timeline = wordTimeline(a.sentence, words, a.language, settings);
+
+  const gaps: Pause[] = timeline
+    .filter((w) => w.gapBefore !== null)
+    .map((w) => ({ before: w.word, seconds: w.gapBefore! }));
+  const pauses = gaps.filter((g) => g.seconds > settings.pauseSeconds);
+  const pausedTotal = pauses.reduce((sum, p) => sum + p.seconds, 0);
+  const longestPause = gaps.reduce<Pause | null>(
+    (best, g) => (best === null || g.seconds > best.seconds ? g : best),
+    null,
+  );
+  const syllables = timeline.reduce((sum, w) => sum + w.syllables, 0);
+
+  return {
+    source,
+    readingSeconds,
+    wpm: readingSeconds > 0 ? (timeline.length / readingSeconds) * 60 : null,
+    syllablesPerSecond: readingSeconds > 0 ? syllables / readingSeconds : null,
+    pauses,
+    pausedShare: readingSeconds > 0 ? pausedTotal / readingSeconds : 0,
+    longestPause,
+    timeline,
+  };
+}
+
+export type HardWord = {
+  word: string;
+  slowSeconds: number | null; // the word took much longer than her other words
+  pauseBeforeSeconds: number | null; // she stopped before this word
+  notRecognised: boolean; // Scribe without hints didn't hear it (a minor clue)
+};
+
+/**
+ * Words she may find hard: slow words and words she paused before (from the
+ * timeline), plus words the strict Scribe run didn't recognise.
+ */
+export function findHardWords(
+  fluency: Fluency | null,
+  strict: ReturnType<typeof matchWords> | null,
+  settings: Settings,
+): HardWord[] | null {
+  const strictWords = strict?.words.filter((w) => normalizeWord(w.text) !== "") ?? null;
+  const count = fluency?.timeline.length ?? strictWords?.length;
+  if (count === undefined) return null;
 
   const hard: HardWord[] = [];
-  exp.forEach((norm, i) => {
-    if (norm === "") return;
-    const j = map[i];
-    let slowSeconds: number | null = null;
-    let pauseBeforeSeconds: number | null = null;
-    if (j >= 0) {
-      const w = heard[j].w;
-      if (timed(w)) {
-        const seconds = w.end - w.start;
-        const expected = usual === null ? Infinity : usual * norm.length;
-        if (seconds >= 0.7 && seconds > settings.slowWordFactor * expected) slowSeconds = seconds;
-        const prev = j > 0 ? heard[j - 1].w : null;
-        if (prev && timed(prev) && w.start - prev.end > settings.pauseSeconds) {
-          pauseBeforeSeconds = w.start - prev.end;
-        }
-      }
-    }
-    if (j < 0 || slowSeconds !== null || pauseBeforeSeconds !== null) {
+  for (let i = 0; i < count; i++) {
+    const t = fluency?.timeline[i];
+    const slowSeconds = t?.slow ? t.end! - t.start! : null;
+    const pauseBeforeSeconds =
+      t && t.gapBefore !== null && t.gapBefore > settings.pauseSeconds ? t.gapBefore : null;
+    const notRecognised = strictWords ? !strictWords[i].matched : false;
+    if (slowSeconds !== null || pauseBeforeSeconds !== null || notRecognised) {
       hard.push({
-        word: display[i].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""),
-        notRecognised: j < 0,
+        word: t?.word ?? bare(strictWords![i].text),
         slowSeconds,
         pauseBeforeSeconds,
+        notRecognised,
       });
     }
-  });
+  }
   return hard;
 }
 
 export function describeHardWord(h: HardWord): string {
   const reasons: string[] = [];
-  if (h.notRecognised) reasons.push("not recognised");
   if (h.slowSeconds !== null) reasons.push(`slow, ${h.slowSeconds.toFixed(1)} s`);
   if (h.pauseBeforeSeconds !== null) reasons.push(`pause before, ${h.pauseBeforeSeconds.toFixed(1)} s`);
+  if (h.notRecognised) reasons.push("not recognised");
   return `${h.word} (${reasons.join("; ")})`;
-}
-
-export type Pause = { after: string; seconds: number };
-
-export type Timing = {
-  source: "Scribe" | "Scribe with hints";
-  readingSeconds: number; // first word start → last word end
-  wpm: number | null; // sentence words ÷ reading minutes
-  pauses: Pause[];
-  scribeSpokenSeconds: number; // reading time minus long pauses
-};
-
-function timingFrom(
-  words: ScribeWord[],
-  sentenceWords: number,
-  settings: Settings,
-  source: Timing["source"],
-): Timing | null {
-  const t = words.filter(timed);
-  if (t.length === 0) return null;
-
-  const readingSeconds = t[t.length - 1].end - t[0].start;
-  const pauses: Pause[] = [];
-  for (let k = 1; k < t.length; k++) {
-    const gap = t[k].start - t[k - 1].end;
-    if (gap > settings.pauseSeconds) pauses.push({ after: t[k - 1].text, seconds: gap });
-  }
-  const pauseTotal = pauses.reduce((sum, p) => sum + p.seconds, 0);
-
-  return {
-    source,
-    readingSeconds,
-    wpm: readingSeconds > 0 ? (sentenceWords / readingSeconds) * 60 : null,
-    pauses,
-    scribeSpokenSeconds: Math.max(0, readingSeconds - pauseTotal),
-  };
 }
 
 export type Analysis = {
   scribeHints: ReturnType<typeof matchWords> | null;
   scribePlain: ReturnType<typeof matchWords> | null;
   browser: ReturnType<typeof matchWords> | null;
-  timing: Timing | null;
+  fluency: Fluency | null;
   hardWords: HardWord[] | null;
+  // Did she read to the end? Scribe with hints heard most words, including the last.
+  finished: boolean | null;
+  // Backup check if Scribe fails: the loudness timer heard enough speaking.
   expectedSeconds: number;
-  readCheckScribe: boolean | null;
   readCheckLoudness: boolean;
 };
 
 export function analyse(a: Attempt, settings: Settings): Analysis {
-  const words = wordCount(a.sentence);
-  const expectedSeconds = (words / settings.expectedWordsPerMinute) * 60;
-  const needed = expectedSeconds * settings.readCheckShare;
+  const scribeHints = a.scribeHints.ok ? matchWords(a.sentence, a.scribeHints.text) : null;
+  const scribePlain = a.scribePlain.ok ? matchWords(a.sentence, a.scribePlain.text) : null;
 
-  // Timing comes from the run without hints (unbiased); the hinted run is a fallback.
-  const timing =
-    (a.scribePlain.ok ? timingFrom(a.scribePlain.words, words, settings, "Scribe") : null) ??
-    (a.scribeHints.ok
-      ? timingFrom(a.scribeHints.words, words, settings, "Scribe with hints")
-      : null);
+  // Timings come from Scribe with hints, which finds more of the words; the
+  // strict run is the fallback.
+  const fluency =
+    (a.scribeHints.ok ? fluencyFrom(a, a.scribeHints.words, settings, "Scribe with hints") : null) ??
+    (a.scribePlain.ok ? fluencyFrom(a, a.scribePlain.words, settings, "Scribe") : null);
 
+  let finished: boolean | null = null;
+  if (scribeHints) {
+    const counted = scribeHints.words.filter((w) => normalizeWord(w.text) !== "");
+    const lastHeard = counted.length > 0 && counted[counted.length - 1].matched;
+    finished = lastHeard && scribeHints.percent >= settings.finishedShare * 100;
+  }
+
+  const expectedSeconds = (wordCount(a.sentence) / settings.expectedWordsPerMinute) * 60;
   return {
-    scribeHints: a.scribeHints.ok ? matchWords(a.sentence, a.scribeHints.text) : null,
-    scribePlain: a.scribePlain.ok ? matchWords(a.sentence, a.scribePlain.text) : null,
+    scribeHints,
+    scribePlain,
     browser: a.browser.ok ? matchWords(a.sentence, a.browser.text) : null,
-    timing,
-    hardWords: findHardWords(a.sentence, a.scribePlain, settings),
+    fluency,
+    hardWords: findHardWords(fluency, scribePlain, settings),
+    finished,
     expectedSeconds,
-    readCheckScribe: timing ? timing.scribeSpokenSeconds >= needed : null,
-    readCheckLoudness: a.loudnessSpokenSeconds >= needed,
+    readCheckLoudness: a.loudnessSpokenSeconds >= expectedSeconds * settings.readCheckShare,
   };
 }
 

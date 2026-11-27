@@ -11,6 +11,10 @@
   --hit-text: #0d5c22;
   --miss-bg: #fde0de;
   --miss-text: #9a1b14;
+  --word-bg: #e1e9fb;
+  --word-text: #1d3d87;
+  --slow-bg: #ffdcb3;
+  --slow-text: #874200;
 }
 
 * {
@@ -192,6 +196,76 @@ audio {
 .hard {
   margin: 0 0 6px;
   font-size: 1.1rem;
+}
+
+/* Fluency timeline: one block per word, as wide as the time it took */
+.timeline {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  overflow-x: auto;
+  padding: 4px 0 8px;
+}
+.timeline .blk {
+  flex-basis: 0;
+  min-width: max-content;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: var(--word-bg);
+  color: var(--word-text);
+}
+.timeline .blk b {
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+.timeline .blk span {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.timeline .blk.slow,
+.key.slow {
+  background: var(--slow-bg);
+  color: var(--slow-text);
+}
+.timeline .blk.missing {
+  flex-grow: 0 !important;
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
+.timeline .gap {
+  flex-basis: 0;
+  min-width: 6px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.timeline .gap.long {
+  min-width: max-content;
+}
+.timeline .gap::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  border-top: 2px dotted var(--muted);
+}
+.timeline .gap span {
+  position: relative;
+  background: var(--card);
+  padding: 0 4px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.key {
+  padding: 0 5px;
+  border-radius: 4px;
 }
 
 table {
