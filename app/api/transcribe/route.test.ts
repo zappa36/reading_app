@@ -72,8 +72,8 @@ test("rejects calls from other websites or without an origin", async () => {
   assert.equal(captured, null);
 });
 
-test("rejects recordings over 5 MB", async () => {
-  const res = await POST(upload({ size: 5 * 1024 * 1024 + 1 }));
+test("rejects recordings over 4 MB", async () => {
+  const res = await POST(upload({ size: 4 * 1024 * 1024 + 1 }));
   assert.equal(res.status, 413);
   assert.equal(captured, null);
 });

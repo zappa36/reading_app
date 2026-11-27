@@ -4,7 +4,7 @@
 
 const ELEVENLABS_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 const MODEL_ID = "scribe_v3"; // current batch model (docs checked Nov 2026)
-const MAX_BYTES = 5 * 1024 * 1024; // ~2 minutes of browser audio is well under this
+const MAX_BYTES = 4 * 1024 * 1024; // under Vercel's 4.5 MB upload limit; 2 min of audio is ~0.5 MB
 const MAX_KEYTERMS = 100;
 
 type ElevenLabsWord = {
