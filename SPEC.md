@@ -1,0 +1,226 @@
+# German Reading Buddy – Concept
+
+Nov 23, 2026 · Vincenzo
+
+## Goal
+
+A voice reading buddy that helps a 2nd grader read German stories and understand them, in 10 minutes after school. The first user is a native Italian speaker at an Italian–German bilingual school. Her brother will use it too, and later other kids learning German.
+
+She can read aloud, but slowly, and loses the meaning in two places: single words she doesn't know, and long sentences. Version 1 covers reading only. Math word problems come later as a separate section.
+
+## Core rule: she reads first
+
+The agent never reads the text for her, and never helps before she has tried. Word help, sentence chunking and hearing the text all unlock only after she has read the page or the answer choices aloud.
+
+- Version 1 checks the attempt simply: she spoke for roughly as long as the text takes to read.
+- Word-by-word checking comes later, and only if speech recognition handles her voice well (see Voice).
+
+## Accounts and profiles
+
+One parent account holds a profile per child, like profiles in a streaming app.
+
+- The parent signs in with a secure email link (magic link) through Supabase Auth, with no password. The session stays open on the PC, so sign-in emails are rare.
+- Children never get an email or type a password.
+- **Who uses it:** Supabase Auth shows each parent account and its last sign-in; the sessions table shows which child read, when and for how long.
+- The start screen shows each child's hero; the child clicks theirs.
+- Each profile keeps its own hero, outfits, stars, story chapter and word list.
+- Each profile has its own settings: story level, help language (Italian first, others later) and session length.
+- The parent view sits behind a 4-digit PIN.
+
+## The character
+
+Each child creates and dresses their own original hero on the first visit, built around what she loves: animals, superheroes and unicorns. No existing characters or brands.
+
+- **First visit:** pick an animal (unicorn, cat, fox, puppy, little dragon), colours, a name and a first outfit.
+- **Story role:** the hero rescues animals and needs the child to read the clues. Reading is the superpower.
+- **Items to unlock:** capes, masks, crowns, wings, glasses, shoes, and backgrounds for the hero's home.
+- **How to draw it:** layered SVG, a base animal plus outfit layers that snap to fixed points (head, face, back, feet), so items can be mixed freely.
+- **Language:** the hero speaks German and switches to Italian only as the last step of help.
+
+## A 10-minute session
+
+Session flow:
+
+1. **Hello:** the hero greets her, wearing her latest outfit.
+2. **Read a page aloud:** help stays locked.
+3. **Help unlocks after she has tried:** word help and sentence chunking. Then the next page, back to step 2.
+4. **Questions, after the last page:** 2–3 questions, answered by clicking.
+5. **Right answer:** she earns stars and spends them on outfits.
+   **Wrong answer:** "look back together". The sentence that holds the answer lights up, and she tries again.
+
+Rough timing: hello 1 minute, reading about 5, questions 2–3, stars and dressing up 1. A wrong answer never ends the session; it sends her back to the sentence that holds the answer.
+
+## Stories
+
+Claude writes a new, simple story for every session, as one continuing adventure starring the child's own hero.
+
+- **Length:** 3–4 pages of 2–4 short sentences each (starting values, to tune with her).
+- **Level:** common, concrete words and mostly simple sentences, plus one or two longer sentences per story to practise chunking.
+- **One call, everything included:** the story comes back as JSON with the pages, 2–3 questions with answer choices, and a glossary of hard words (simple German explanation, syllables, Italian translation). Help then opens instantly, with no extra AI call.
+- **Practice:** words she tapped before come back in later stories.
+- **Continuity:** each request sends the hero, a summary of the last chapter and the child's interests, so the adventure carries on.
+- **Safety:** a fixed system prompt (age 7, kind, nothing scary or violent, no links, no personal questions), and a check of every story before it is shown.
+
+## Help system
+
+Help goes in steps from most German to least, and only after she has tried reading.
+
+When she taps a word:
+
+1. **Hear it:** the word is read slowly, shown in syllables (Sil-ben).
+2. **Explain it in German:** one simple sentence, with a small picture where it helps.
+3. **Italian:** the translation, only if she taps again.
+
+When she taps a long sentence:
+
+1. The sentence splits into short meaning blocks (who, does what, where, when).
+2. Each block lights up and is read slowly, one at a time.
+3. The whole sentence comes back for her to read again.
+
+Every tap, and how far through the steps she went, is saved for the parent view.
+
+## Questions and answers
+
+After the story come 2–3 multiple-choice questions, answered by clicking, so she has to read the question and the choices herself.
+
+- Word help works on questions and choices too, after she has tried reading them.
+- The mix: who, what and where for facts, plus one simple "why" question.
+- A wrong answer gets no red cross. The hero says "Let's look again", lights up the sentence that holds the answer, and she tries again.
+- Right on the first try earns more stars than on the second, but trying always earns something.
+
+## Rewards
+
+Stars reward effort as well as right answers, so a slow reader still moves forward every day. Starting values, to tune:
+
+| Action | Stars |
+| --- | --- |
+| Read a page aloud | 1 per page |
+| Right answer, first try | 2 |
+| Right answer, second try | 1 |
+| Finish the session | 2 |
+| 3 days in a row | 3 bonus |
+
+- Stars buy items in the hero's dressing room.
+- New adventure worlds (forest, sea, sky castle) unlock by finishing story chapters, not with stars, so reading always moves the story on.
+
+## Parent view
+
+A page per child, behind the PIN, that shows what to practise next.
+
+- **This week:** days used, minutes, pages read.
+- **Hard words:** the words tapped most, with the German explanation and Italian translation, printable for practice at home or with her teacher.
+- **Progress:** reading speed, understanding and help needed, month by month (see Measuring progress).
+- **Hard sentences:** the sentences she chunked most.
+- **Settings:** story level, help language, session length, daily limit.
+
+## Measuring progress
+
+Compare her with herself: a baseline from her first week, then one fair check a month, so you can see whether she reads faster and understands more, not just whether she collects outfits.
+
+| Measure | How it's calculated | Better means |
+| --- | --- | --- |
+| Reading speed | Words on the page ÷ minutes spent reading aloud. In version 2, words read correctly per minute, from Scribe's word timestamps. | Higher at the same story level |
+| Understanding | Share of questions right on the first try | Higher |
+| Word help | Word taps per 100 words read | Lower |
+| Italian help | Share of word taps that reach the Italian step | Lower: more is understood in German |
+| Story level | The level the daily stories have adapted to | Rising |
+
+- **Baseline:** the average of her first 5 sessions.
+- **Monthly check story:** once a month, a new story at the baseline level and length. Daily stories get harder as she improves, so only this one compares like with like. To her it looks like any other story.
+- **In the parent view:** one line per measure, month by month, starting from the baseline.
+- **She only sees stars,** never her speed or scores, so reading never feels like a test.
+- **Second opinion:** ask her teacher at parent-teacher meetings whether they notice the same change.
+
+## Voice
+
+Test speech recognition on her voice before building anything else: it decides how strict the "reads first" check can be.
+
+- **The test:** record her reading 3–4 sentences from a 2nd-grade text and run them through ElevenLabs Scribe, with the browser's built-in speech recognition as a comparison. Count how many words each gets right.
+- **Tuning Scribe for her:** send the page's words as key terms, and set Italian as a secondary language, since she reads German with an Italian accent.
+- **Version 1 check:** voice detection only. Help unlocks once she has spoken for a set share of the page's expected reading time (to tune).
+- **Version 2, if the test goes well:** Scribe's word-level timestamps show which words she read and where she paused. Mark words to practise, and never interrupt her mid-sentence.
+- **The hero's voice:** ElevenLabs text-to-speech, with a friendly, slow German voice for the hero and an Italian voice for the last help step. Generate each story's audio once and cache it in Supabase Storage, so replays cost nothing.
+- **Hardware:** the PC's built-in microphone first. A headset if the test is weak.
+- **Her recordings are never stored by the app:** they go to ElevenLabs, get transcribed and are thrown away. Check ElevenLabs' data-retention options before opening the app to other families.
+
+## Tech architecture
+
+A Next.js app on Vercel, with Supabase for login and progress. Every AI call goes through a Vercel server route, so API keys never reach the browser.
+
+Components:
+
+- **Browser on the PC:** profile picker, reading screen (story, help, questions), dressing room, parent view (behind a PIN).
+- **Vercel server routes:**
+  - Story route: asks the Claude API for a story.
+  - Listen route: sends her recording to ElevenLabs Scribe to check she has read.
+  - Voice route: gets the hero's voice from ElevenLabs text-to-speech.
+- **Supabase:** Auth (parent email login), Postgres (profiles, stars, stories), row-level security (each parent sees only their own kids).
+- **Connections:** the reading screen calls the Vercel routes; each route calls its AI service; the browser saves progress and stars to Supabase; the story route saves stories to Supabase.
+
+The browser reads and writes progress straight to Supabase; row-level security keeps each family's data separate. For stories, try both Claude Sonnet 5.5 (`claude-sonnet-5-5`, better writing) and Claude Haiku 5.5 (`claude-haiku-5-5`, faster and cheaper), and keep the one that reads better for her.
+
+| Table | Holds |
+| --- | --- |
+| children | name, parent, story level, help language, session length |
+| heroes | child, animal, colours, name, items worn |
+| items | catalogue: name, slot (head, face, back, feet), star price |
+| owned_items | which child owns which item |
+| stories | child, chapter, world, story JSON (pages, questions, glossary) |
+| sessions | child, date, minutes, pages read, words read, seconds reading aloud, stars earned, monthly check yes/no |
+| word_lookups | child, word, help step reached, date |
+| answers | child, story, question, right on first try |
+
+## Privacy
+
+This is children's data, so keep as little as possible.
+
+- No audio stored, first names or nicknames only, no email for children.
+- No open chat with the AI: the child reads, taps and clicks; stories are generated on the server.
+- Before opening it to other families: parental consent under GDPR, a privacy notice, data processing agreements with each AI and speech provider, and a delete-account button. Check this with a privacy expert before launch.
+
+## Security
+
+The three main risks are strangers calling your server routes on your bill, one family seeing another's data, and a child getting into the parent view. Build these protections in from milestone 2, not at the end.
+
+| Risk | Protection |
+| --- | --- |
+| Someone calls the story or voice routes directly and runs up Claude and ElevenLabs costs | Every server route checks for a valid Supabase session. Rate-limit per account (a counter in Supabase). Set monthly spending limits in the Anthropic and ElevenLabs consoles. |
+| API keys leak | Keys live only in Vercel environment variables, never with the `NEXT_PUBLIC_` prefix. The Supabase service-role key is used only on the server; the browser gets only the public anon key. |
+| Sign-in links blocked or abused | Supabase's built-in email sender allows only 2 emails per hour for the whole project, and only to team addresses: enough for your family. Before other families join, connect your own email service (Resend or Postmark) as custom SMTP, then set the hourly email limit in Supabase's rate-limit settings. |
+| One family sees another's data | Row-level security on every table, with policies tied to the parent's user ID. Test it with a second account. |
+| A child opens the parent view | The PIN is stored hashed, never in plain text. Lock for a few minutes after 5 wrong tries. Ask for the PIN again after inactivity. |
+| Others read cached audio or stories | A private Supabase Storage bucket, with audio served through short-lived signed URLs. |
+| Oversized or junk recordings | The listen route rejects recordings longer than about 2 minutes or larger than a set size. |
+| Prompt injection | The child never types free text, so there is no way in; story requests are built only from stored settings. |
+| Personal data in logs | Log errors and IDs only: no names, story text or transcripts. |
+
+Keep dependencies updated with Dependabot on the GitHub repo, and add a security check to every milestone: RLS on each new table, a session check on each new route.
+
+## Build plan for Claude Code
+
+Build one milestone at a time, and test each with her before starting the next. Export this doc as Markdown, put it in the repo as the spec, and point Claude Code at one milestone per session.
+
+1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible.
+2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles, PIN.
+3. **Story engine:** a server route that calls Claude and returns the story JSON, saved in Supabase.
+4. **Reading screen:** pages, read-aloud detection, help locked until she tries, word help, chunking.
+5. **Questions and stars.**
+6. **Hero creator and dressing room.**
+7. **Parent view, with the progress chart and the monthly check story.**
+8. **One week with her:** tune story length, level and stars.
+
+## Later and open questions
+
+Later:
+
+- **Math section:** word problems (Textaufgaben). The hero helps her understand the question; she does the calculation.
+- **Homework photos:** she photographs a worksheet and the hero reads it with her.
+- **More help languages** beyond Italian, for other families.
+
+Open questions:
+
+- [ ] How old is her brother, and what is his German level?
+- [ ] Hero art: draw the SVGs yourself, hire an illustrator, or generate them?
+- [ ] Should you approve each story before she reads it, or only see it afterwards?
+- [ ] Is the PC microphone good enough, or is a headset needed?
+- [ ] Working name for the app.
