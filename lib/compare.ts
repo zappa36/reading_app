@@ -145,6 +145,7 @@ export type TimelineWord = {
   start: number | null; // null when Scribe didn't find the word
   end: number | null;
   gapBefore: number | null; // silence between the previous word and this one
+  afterSentenceEnd: boolean; // the previous word ends a sentence (. ! ?), where a pause is normal
   slow: boolean; // much slower per syllable than her usual pace in this sentence
 };
 
@@ -174,6 +175,7 @@ export function wordTimeline(
       start: w?.start ?? null,
       end: w?.end ?? null,
       gapBefore: w && prev && timed(prev) ? Math.max(0, w.start - prev.end) : null,
+      afterSentenceEnd: i > 0 && /[.!?…]["'»«“”„]*$/.test(display[i - 1]),
       slow: false,
     };
   });
@@ -246,7 +248,8 @@ export type HardWord = {
 
 /**
  * Words she may find hard: slow words and words she paused before (from the
- * timeline), plus words the strict Scribe run didn't recognise.
+ * timeline, not counting pauses at the end of a sentence), plus words the
+ * strict Scribe run didn't recognise.
  */
 export function findHardWords(
   fluency: Fluency | null,
@@ -261,8 +264,11 @@ export function findHardWords(
   for (let i = 0; i < count; i++) {
     const t = fluency?.timeline[i];
     const slowSeconds = t?.slow ? t.end! - t.start! : null;
+    // A pause at the end of a sentence is normal reading, so it doesn't make the next word hard.
     const pauseBeforeSeconds =
-      t && t.gapBefore !== null && t.gapBefore > settings.pauseSeconds ? t.gapBefore : null;
+      t && !t.afterSentenceEnd && t.gapBefore !== null && t.gapBefore > settings.pauseSeconds
+        ? t.gapBefore
+        : null;
     const notRecognised = strictWords ? !strictWords[i].matched : false;
     if (slowSeconds !== null || pauseBeforeSeconds !== null || notRecognised) {
       hard.push({

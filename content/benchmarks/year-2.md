@@ -7,6 +7,10 @@ readings are never mixed. See "Measuring progress" in `SPEC.md`.
 
 ## How they are used
 
+- The app reads these texts from `lib/benchmarks.ts`; a test checks that both copies match.
+  In the app, the answer choices are shown in a fixed mixed order, so the right answer isn't
+  always first.
+
 - One text per time of year: **autumn, winter, spring**. The same texts for every child in
   year 2 with German as a partner language.
 - `{hero}` is replaced by the child's hero name. It's left out of the timing, and no pronoun

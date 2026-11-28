@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --hostname localhost",
     "lint": "eslint",
-    "test": "node --test lib/compare.test.ts app/api/transcribe/route.test.ts"
+    "test": "node --test lib/compare.test.ts lib/benchmarks.test.ts app/api/transcribe/route.test.ts"
   },
   "dependencies": {
     "next": "16.4.6",

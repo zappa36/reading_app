@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-28T08:32:15Z",
+    title: "Reading check page for the benchmark texts",
+    details: [
+      "New “Reading check” page, linked at the top: she reads this season's benchmark text one page at a time, then answers the three questions by clicking.",
+      "Results for parents: words per minute, syllables per second, time spent in pauses, the longest pause, possible hard words, and a timeline for each page. Every reading check is listed, with a CSV export.",
+      "The hero's name is left out of the timing. Chrome's own speech recognition isn't used on this page, so her voice only goes to ElevenLabs.",
+      "Change for both pages: a pause at the end of a sentence no longer marks the next word as hard. It still counts as pause time.",
+    ],
+  },
+  {
     time: "2026-11-27T21:42:33Z",
     title: "Draft benchmark texts for year 2",
     details: [

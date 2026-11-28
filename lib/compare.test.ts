@@ -146,6 +146,32 @@ test("analyse lists hard words: slow, pause before, and not recognised by strict
   );
 });
 
+test("a pause at the end of a sentence doesn't make the next word hard", () => {
+  const sentence = "Der Hund spielt. Die Katze schläft.";
+  const a = analyse(
+    attempt({
+      sentence,
+      scribeHints: {
+        ok: true,
+        text: sentence,
+        words: [
+          { text: "Der", start: 0.5, end: 0.8 },
+          { text: "Hund", start: 0.9, end: 1.2 },
+          { text: "spielt.", start: 1.3, end: 1.7 },
+          { text: "Die", start: 3.2, end: 3.5 }, // 1.5 s pause after the full stop
+          { text: "Katze", start: 3.6, end: 4.0 },
+          { text: "schläft.", start: 4.1, end: 4.5 },
+        ],
+      },
+      scribePlain: { ok: true, text: sentence, words: [] },
+    }),
+    settings,
+  );
+  assert.equal(a.fluency?.timeline[3].afterSentenceEnd, true);
+  assert.equal(a.fluency?.pauses.length, 1); // still counted as pause time
+  assert.deepEqual(a.hardWords, []); // but "Die" is not a hard word
+});
+
 test("finished needs most words including the last one", () => {
   assert.equal(analyse(attempt(), settings).finished, true);
   const stoppedEarly = attempt({

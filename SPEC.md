@@ -170,6 +170,7 @@ Compare her with herself: a baseline from her first week, then one fair check a 
   - Once a text has been read by any child it never changes; a correction becomes a new version, so old and new readings are never mixed.
   - The three texts of a set follow the same pattern and are measured so they are equally hard (words, sentences, words per sentence, syllables per word). Each has exactly one longer sentence with *weil*, and that sentence holds the answer to the "why" question.
   - **Drafts:** year 2, German as a partner language, in [`content/benchmarks/year-2.md`](content/benchmarks/year-2.md) (v0.1, waiting for her teacher's check).
+- **Until the real app exists:** benchmark readings are done on the test site's Reading check page: one page at a time, then the questions, with the results and a CSV export for parents.
 - **In the parent view:** one line per measure, month by month, starting from the baseline.
 - **She only sees stars,** never her speed or scores, so reading never feels like a test.
 - **Second opinion:** ask her teacher at parent-teacher meetings whether they notice the same change.
@@ -196,7 +197,7 @@ Test speech recognition on her voice before building anything else: it decides h
 - **Two Scribe runs on every page,** at the same time:
   - *With the page's words as hints: did she finish, and when was each word said?* Help unlocks when it heard most of the page's words (80% to start), including the last one. The hints let Scribe find more of the words, even sounded-out ones, so all timings come from this run. In the speech test, "Ku… chen" read in two pieces came back as one word lasting 1.8 s, so it was flagged as slow.
   - *Without hints: a minor clue.* Words it doesn't recognise are added to the possible hard words.
-- **Fluency, per word:** each word's time per syllable, compared with her own usual pace in the same sentence. A word much slower than her usual pace (2× to start) is slow. A gap before a word longer than 1 second is a pause.
+- **Fluency, per word:** each word's time per syllable, compared with her own usual pace in the same sentence. A word much slower than her usual pace (2× to start) is slow. A gap before a word longer than 1 second is a pause. A pause right after the end of a sentence (. ! ?) is normal reading: it counts toward pause time but doesn't make the next word a hard word.
 - **Fluency, per sentence:** words per minute, syllables per second, the share of reading time spent in pauses, and the longest pause.
 - **Possible hard words:** slow words, words she paused before, and words strict Scribe didn't recognise.
 - **Reading a word is not knowing it:** German spelling is regular, so she can read a word fluently without knowing what it means. Hard words from her reading are one clue; her word taps and the questions after the story are the others.
@@ -268,7 +269,7 @@ Keep dependencies updated with Dependabot on the GitHub repo, and add a security
 
 Build one milestone at a time, and test each with her before starting the next. Export this doc as Markdown, put it in the repo as the spec, and point Claude Code at one milestone per session.
 
-1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it.)*
+1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it, and a **Reading check** page for the benchmark texts, so benchmark readings can start before the real app exists.)*
 2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles (including birth month and year, school year, native language, school type, German as first or partner language, and when German reading started), PIN.
 3. **Story engine:** a server route that calls Claude and returns the story JSON, saved in Supabase.
 4. **Reading screen:** pages, the Scribe checks (did she finish, word timings and fluency), help locked until she has read the page, word help with her hard words first, chunking.

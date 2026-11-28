@@ -52,7 +52,9 @@ export type Recording = {
 export async function startRecording(
   onTick: (level: number, elapsedSeconds: number) => void,
   browserLang: string, // e.g. "de-DE"
+  options: { browserRecognition?: boolean } = {},
 ): Promise<Recording> {
+  const useBrowserRecognition = options.browserRecognition !== false;
   // Created before any await, while the click still counts as a user gesture.
   const ctx = new AudioContext();
   let stream: MediaStream;
@@ -102,12 +104,16 @@ export async function startRecording(
   }, TICK_MS);
 
   // 3. Browser speech recognition
-  const Ctor = speechRecognitionCtor();
+  const Ctor = useBrowserRecognition ? speechRecognitionCtor() : null;
   let recognition: SpeechRecognitionLike | null = null;
   let recording = true;
   let committed = ""; // text from earlier recognition sessions (Chrome may restart)
   let sessionText = "";
-  let fatalError: string | null = Ctor ? null : "Not available in this browser (use Chrome or Edge)";
+  let fatalError: string | null = Ctor
+    ? null
+    : useBrowserRecognition
+      ? "Not available in this browser (use Chrome or Edge)"
+      : "Not used on this page";
   let resolveEnded = () => {};
   const recognitionEnded = new Promise<void>((resolve) => (resolveEnded = resolve));
   if (Ctor) {

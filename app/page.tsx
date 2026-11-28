@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import {
   analyse,
@@ -9,12 +9,11 @@ import {
   keytermsFor,
   toCsv,
   type Attempt,
-  type Fluency,
-  type HardWord,
-  type ScribeResult,
   type WordMatch,
 } from "@/lib/compare";
 import { startRecording, type Recording } from "@/lib/recorder";
+import { transcribe } from "@/lib/transcribe-client";
+import { Timeline, TimelineLegend } from "./timeline";
 import {
   addAttempt,
   clearAttempts,
@@ -34,26 +33,6 @@ function pct(m: { percent: number } | null): string {
 }
 function yesNo(b: boolean | null): string {
   return b == null ? "–" : b ? "yes" : "no";
-}
-
-async function transcribe(
-  audio: Blob,
-  keyterms: string[],
-  language: Language,
-): Promise<ScribeResult> {
-  const ext = audio.type.includes("mp4") ? "mp4" : audio.type.includes("ogg") ? "ogg" : "webm";
-  const body = new FormData();
-  body.append("audio", audio, `recording.${ext}`);
-  body.append("language", language);
-  keyterms.forEach((k) => body.append("keyterms", k));
-  try {
-    const res = await fetch("/api/transcribe", { method: "POST", body });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, error: data.error ?? `Error ${res.status}` };
-    return { ok: true, text: data.text ?? "", words: data.words ?? [] };
-  } catch {
-    return { ok: false, error: "Could not reach the server" };
-  }
 }
 
 export default function SpeechTestPage() {
@@ -183,7 +162,10 @@ export default function SpeechTestPage() {
       <header className="top">
         <div className="row title">
           <h1>Speech test</h1>
-          <Link href="/changelog">What&apos;s new →</Link>
+          <nav className="row gap">
+            <Link href="/benchmark">Reading check →</Link>
+            <Link href="/changelog">What&apos;s new →</Link>
+          </nav>
         </div>
         <p className="muted">
           Read the sentence aloud. Scribe (twice: with and without the sentence&apos;s words as
@@ -406,12 +388,7 @@ function AttemptDetails({
       {f ? (
         <>
           <Timeline fluency={f} hardWords={r.hardWords} lang={a.language} />
-          <p className="muted small">
-            Each block is one word, as wide as the time it took. Dotted line = pause.{" "}
-            <span className="key hard">Orange</span> = possible hard word (listed below): <i>slow</i> = much
-            slower than the reader&apos;s other words in this sentence, <i>pause</i> = stopped before it,{" "}
-            <i>unclear</i> = not recognised by Scribe without hints.
-          </p>
+          <TimelineLegend />
           <ul>
             <li>
               Reading time (first to last word): <b>{fmt(f.readingSeconds)} s</b> →{" "}
@@ -488,62 +465,5 @@ function AttemptDetails({
         </li>
       </ul>
     </section>
-  );
-}
-
-function Timeline({
-  fluency,
-  hardWords,
-  lang,
-}: {
-  fluency: Fluency;
-  hardWords: HardWord[] | null;
-  lang: Language;
-}) {
-  const hardAt = new Map((hardWords ?? []).map((h) => [h.index, h]));
-  const items: ReactNode[] = [];
-  fluency.timeline.forEach((w, i) => {
-    if (w.gapBefore !== null && w.gapBefore >= 0.15) {
-      const long = w.gapBefore > SETTINGS.pauseSeconds;
-      items.push(
-        <div
-          key={`g${i}`}
-          className={`gap${long ? " long" : ""}`}
-          style={{ flexGrow: w.gapBefore }}
-          title={`pause ${fmt(w.gapBefore)} s`}
-        >
-          {long && <span>{fmt(w.gapBefore)} s</span>}
-        </div>,
-      );
-    }
-    const found = w.start !== null && w.end !== null;
-    const seconds = found ? w.end! - w.start! : 0;
-    const hard = hardAt.get(i);
-    const reasons = hard
-      ? [
-          hard.slowSeconds !== null && "slow",
-          hard.pauseBeforeSeconds !== null && "pause",
-          hard.notRecognised && "unclear",
-        ].filter(Boolean)
-      : [];
-    items.push(
-      <div
-        key={`w${i}`}
-        className={`blk${hard ? " hard" : ""}${found ? "" : " missing"}`}
-        style={{ flexGrow: seconds }}
-        title={
-          (found ? `${w.word}: ${fmt(seconds)} s, ${w.syllables} syllable(s)` : `${w.word}: not found`) +
-          (hard ? ` — possible hard word: ${describeHardWord(hard)}` : "")
-        }
-      >
-        <b>{w.word}</b>
-        <span>{[found ? `${fmt(seconds)} s` : "?", ...reasons].join(" · ")}</span>
-      </div>,
-    );
-  });
-  return (
-    <div className="timeline" lang={lang}>
-      {items}
-    </div>
   );
 }
