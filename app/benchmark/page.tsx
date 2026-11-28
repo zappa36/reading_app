@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   BENCHMARKS,
   fillHero,
@@ -54,6 +54,9 @@ export default function ReadingCheckPage() {
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[][]>([]);
+  // English for the parent is hidden at the start of every reading check: she
+  // speaks English, so seeing it could help her understand the German.
+  const [showEnglish, setShowEnglish] = useState(false);
   const recordingRef = useRef<Recording | null>(null);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,6 +88,7 @@ export default function ReadingCheckPage() {
     setActiveRunId(r.id);
     setSelectedId(r.id);
     setError(null);
+    setShowEnglish(false);
     setPicked(r.answers.map(() => []));
     const firstUnread = r.pages.findIndex((p) => p === null);
     if (firstUnread >= 0) {
@@ -259,6 +263,12 @@ export default function ReadingCheckPage() {
             </button>
           </div>
         </section>
+        <ParentEnglish show={showEnglish} onToggle={() => setShowEnglish(!showEnglish)}>
+          <p>
+            <span className="muted">Page {pageIndex + 1}:</span>{" "}
+            {fillHero(bench.pages[pageIndex].english, run.heroName)}
+          </p>
+        </ParentEnglish>
       </main>
     );
   }
@@ -277,6 +287,11 @@ export default function ReadingCheckPage() {
               return (
                 <li key={qi}>
                   <p className="quiz-q">{fillHero(q.question, run.heroName)}</p>
+                  {showEnglish && (
+                    <p className="quiz-en" lang="en">
+                      {fillHero(q.english, run.heroName)}
+                    </p>
+                  )}
                   <div className="quiz-options">
                     {q.options.map((o, oi) => {
                       const right = solved && oi === q.answer;
@@ -293,6 +308,11 @@ export default function ReadingCheckPage() {
                       );
                     })}
                   </div>
+                  {showEnglish && (
+                    <p className="quiz-en" lang="en">
+                      {q.optionsEnglish.join(" · ")}
+                    </p>
+                  )}
                   <p className="quiz-feedback" aria-live="polite">
                     {solved ? "Richtig!" : lastWrong ? "Schau noch einmal!" : " "}
                   </p>
@@ -307,6 +327,7 @@ export default function ReadingCheckPage() {
             <button onClick={leaveRun}>Stop the reading check</button>
           </div>
         </section>
+        <ParentEnglish show={showEnglish} onToggle={() => setShowEnglish(!showEnglish)} />
       </main>
     );
   }
@@ -361,6 +382,14 @@ export default function ReadingCheckPage() {
           Note
           <input id="run-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. PC mic, after school" />
         </label>
+        <details className="preview">
+          <summary>Read the text in English first</summary>
+          <EnglishCopy benchmark={chosen} hero={heroName.trim().split(/\s+/)[0] || "Luna"} />
+        </details>
+        <p className="muted small">
+          While she reads, a <b>Show English for me</b> button lets you follow along. It starts hidden
+          each time: she speaks English, so seeing it could help her understand the German.
+        </p>
         <p className="muted small">
           Use the same hero name every time. It&apos;s left out of the timing. The texts are draft v
           {chosen.version} until her teacher has checked them; a corrected text becomes a new version, and
@@ -522,6 +551,31 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
         </ul>
       )}
 
+      <h3>Questions</h3>
+      <ol className="run-questions">
+        {b.questions.map((q, qi) => {
+          const ans = run.answers[qi];
+          return (
+            <li key={qi}>
+              <p lang={b.language}>{fillHero(q.question, run.heroName)}</p>
+              <p className="muted small">
+                {fillHero(q.english, run.heroName)} Right answer: <span lang={b.language}>{q.options[q.answer]}</span>{" "}
+                ({q.optionsEnglish[q.answer]})
+              </p>
+              <p className="small">
+                <b>
+                  {ans === null
+                    ? "Not answered"
+                    : ans.firstTryRight
+                      ? "Right on the first try"
+                      : `Right after ${ans.tries} tries`}
+                </b>
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+
       <h3>Page by page</h3>
       <TimelineLegend />
       <ol className="run-pages">
@@ -567,5 +621,55 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
         </button>
       </div>
     </section>
+  );
+}
+
+/** English for the parent, below the child's German screen. Hidden until the parent opens it. */
+function ParentEnglish({
+  show,
+  onToggle,
+  children,
+}: {
+  show: boolean;
+  onToggle: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <section className="parent-english" aria-label="English for the parent">
+      <button onClick={onToggle} aria-expanded={show}>
+        {show ? "Hide English" : "Show English for me"}
+      </button>
+      {show && children && (
+        <div className="parent-english-text" lang="en">
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The whole text and questions in English, for the parent to read before starting. */
+function EnglishCopy({ benchmark: b, hero }: { benchmark: Benchmark; hero: string }) {
+  return (
+    <div className="english-copy" lang="en">
+      <ol>
+        {b.pages.map((p, i) => (
+          <li key={i}>{fillHero(p.english, hero)}</li>
+        ))}
+      </ol>
+      <p>
+        <b>Questions</b> (✓ = right answer)
+      </p>
+      <ol>
+        {b.questions.map((q, i) => (
+          <li key={i}>
+            {fillHero(q.english, hero)}{" "}
+            <span className="muted">
+              {q.optionsEnglish.map((o, oi) => (oi === q.answer ? `${o} ✓` : o)).join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

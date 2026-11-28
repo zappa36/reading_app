@@ -205,6 +205,9 @@ button:disabled {
 .setup h2 {
   margin-bottom: 4px;
 }
+.setup > p {
+  margin: 0;
+}
 .setup label {
   display: grid;
   gap: 4px;
@@ -271,6 +274,59 @@ button:disabled {
   display: grid;
   gap: 18px;
 }
+/* Reading check: English for the parent */
+.parent-english {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.parent-english button {
+  font-size: 0.9rem;
+}
+.parent-english-text {
+  color: var(--muted);
+  font-size: 0.95rem;
+  border-left: 3px solid var(--line);
+  padding-left: 10px;
+}
+.parent-english-text p {
+  margin: 0;
+}
+.quiz-en {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 6px 0 0;
+}
+.preview summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.english-copy {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin-top: 8px;
+}
+.english-copy ol {
+  margin: 4px 0 8px;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 4px;
+}
+.english-copy p {
+  margin: 0;
+}
+.run-questions {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 12px;
+}
+.run-questions p {
+  margin: 0 0 2px;
+}
+
 .run-pages > li {
   min-width: 0; /* lets a long timeline scroll inside the card instead of widening it */
 }

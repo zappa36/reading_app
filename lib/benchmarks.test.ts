@@ -13,7 +13,12 @@ test("each benchmark has 4 pages, 2 hero slots and 3 questions with a valid answ
     assert.equal(b.pages.length, 4, b.id);
     assert.equal(b.pages.map((p) => p.text).join(" ").split("{hero}").length - 1, 2, b.id);
     assert.equal(b.questions.length, 3, b.id);
-    for (const q of b.questions) assert.ok(q.answer >= 0 && q.answer < q.options.length, b.id);
+    for (const q of b.questions) {
+      assert.ok(q.answer >= 0 && q.answer < q.options.length, b.id);
+      assert.equal(q.optionsEnglish.length, q.options.length, `${b.id}: English for every choice`);
+      assert.ok(q.english, `${b.id}: English question`);
+    }
+    for (const p of b.pages) assert.ok(p.english.length > 0, `${b.id}: English page`);
   }
 });
 

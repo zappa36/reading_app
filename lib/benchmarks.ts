@@ -16,7 +16,7 @@ export type Benchmark = {
   title: string;
   language: Language;
   pages: { text: string; english: string }[];
-  questions: { question: string; english: string; options: string[]; answer: number }[];
+  questions: { question: string; english: string; options: string[]; optionsEnglish: string[]; answer: number }[];
 };
 
 export const HERO_SLOT = "{hero}";
@@ -55,18 +55,21 @@ export const BENCHMARKS: Benchmark[] = [
         question: "Wo spielt {hero}?",
         english: "Where is {hero} playing?",
         options: ["im Garten", "im Park", "am Teich"],
+        optionsEnglish: ["in the garden", "in the park", "at the pond"],
         answer: 1,
       },
       {
         question: "Wer schaut aus den Blättern heraus?",
         english: "Who looks out of the leaves?",
         options: ["ein Vogel", "eine Katze", "ein Igel"],
+        optionsEnglish: ["a bird", "a cat", "a hedgehog"],
         answer: 2,
       },
       {
         question: "Warum sucht der Igel ein Haus?",
         english: "Why is the hedgehog looking for a house?",
         options: ["Weil es nachts kalt ist.", "Weil er Hunger hat.", "Weil er spielen will."],
+        optionsEnglish: ["Because it is cold at night.", "Because he is hungry.", "Because he wants to play."],
         answer: 0,
       },
     ],
@@ -103,18 +106,21 @@ export const BENCHMARKS: Benchmark[] = [
         question: "Was baut {hero}?",
         english: "What is {hero} building?",
         options: ["ein Haus", "einen Zaun", "einen Schneemann"],
+        optionsEnglish: ["a house", "a fence", "a snowman"],
         answer: 2,
       },
       {
         question: "Wo sitzt der kleine Vogel?",
         english: "Where is the little bird sitting?",
         options: ["auf dem Zaun", "auf dem Baum", "auf dem Schneemann"],
+        optionsEnglish: ["on the fence", "on the tree", "on the snowman"],
         answer: 0,
       },
       {
         question: "Warum findet der Vogel kein Futter?",
         english: "Why can't the bird find food?",
         options: ["Weil er müde ist.", "Weil der Boden hart und kalt ist.", "Weil er singt."],
+        optionsEnglish: ["Because he is tired.", "Because the ground is hard and cold.", "Because he is singing."],
         answer: 1,
       },
     ],
@@ -151,18 +157,21 @@ export const BENCHMARKS: Benchmark[] = [
         question: "Wohin geht {hero}?",
         english: "Where does {hero} go?",
         options: ["in den Park", "zum Teich", "nach Hause"],
+        optionsEnglish: ["to the park", "to the pond", "home"],
         answer: 1,
       },
       {
         question: "Wer piept im Gras?",
         english: "Who is peeping in the grass?",
         options: ["ein Igel", "ein Vogel", "eine kleine Ente"],
+        optionsEnglish: ["a hedgehog", "a bird", "a little duck"],
         answer: 2,
       },
       {
         question: "Warum findet die kleine Ente den Weg nicht?",
         english: "Why can't the little duck find the way?",
         options: ["Weil das Gras so hoch ist.", "Weil es regnet.", "Weil sie schläft."],
+        optionsEnglish: ["Because the grass is so tall.", "Because it is raining.", "Because she is asleep."],
         answer: 0,
       },
     ],

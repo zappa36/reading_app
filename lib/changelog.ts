@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-28T09:48:03Z",
+    title: "English for you on the Reading check",
+    details: [
+      "While she reads and answers, a “Show English for me” button shows the page, the questions and the answer choices in English, below her German.",
+      "It starts hidden each time, because she speaks English and seeing it could help her understand the German.",
+      "Before starting, “Read the text in English first” shows the whole story and the questions, with the right answers marked.",
+      "The results now list each question in German and English, the right answer, and whether she got it right first time.",
+    ],
+  },
+  {
     time: "2026-11-28T08:32:15Z",
     title: "Reading check page for the benchmark texts",
     details: [

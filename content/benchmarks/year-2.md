@@ -50,10 +50,13 @@ Körner, pickt, piept, Teich, endlich*.
 
 1. Wo spielt {hero}? *(Where is {hero} playing?)*
    - im Park ✓ · im Garten · am Teich
+     *(in the park ✓ · in the garden · at the pond)*
 2. Wer schaut aus den Blättern heraus? *(Who looks out of the leaves?)*
    - ein Igel ✓ · ein Vogel · eine Katze
+     *(a hedgehog ✓ · a bird · a cat)*
 3. Warum sucht der Igel ein Haus? *(Why is the hedgehog looking for a house?)*
    - Weil es nachts kalt ist. ✓ · Weil er Hunger hat. · Weil er spielen will.
+     *(Because it is cold at night. ✓ · Because he is hungry. · Because he wants to play.)*
 
 ---
 
@@ -70,10 +73,13 @@ Körner, pickt, piept, Teich, endlich*.
 
 1. Was baut {hero}? *(What is {hero} building?)*
    - einen Schneemann ✓ · ein Haus · einen Zaun
+     *(a snowman ✓ · a house · a fence)*
 2. Wo sitzt der kleine Vogel? *(Where is the little bird sitting?)*
    - auf dem Zaun ✓ · auf dem Baum · auf dem Schneemann
+     *(on the fence ✓ · on the tree · on the snowman)*
 3. Warum findet der Vogel kein Futter? *(Why can't the bird find food?)*
    - Weil der Boden hart und kalt ist. ✓ · Weil er müde ist. · Weil er singt.
+     *(Because the ground is hard and cold. ✓ · Because he is tired. · Because he is singing.)*
 
 ---
 
@@ -90,10 +96,13 @@ Körner, pickt, piept, Teich, endlich*.
 
 1. Wohin geht {hero}? *(Where does {hero} go?)*
    - zum Teich ✓ · in den Park · nach Hause
+     *(to the pond ✓ · to the park · home)*
 2. Wer piept im Gras? *(Who is peeping in the grass?)*
    - eine kleine Ente ✓ · ein Igel · ein Vogel
+     *(a little duck ✓ · a hedgehog · a bird)*
 3. Warum findet die kleine Ente den Weg nicht? *(Why can't the little duck find the way?)*
    - Weil das Gras so hoch ist. ✓ · Weil es regnet. · Weil sie schläft.
+     *(Because the grass is so tall. ✓ · Because it is raining. · Because she is asleep.)*
 
 ---
 
