@@ -23,6 +23,9 @@ const settings: Settings = {
   readCheckShare: 0.6,
   maxRecordingSeconds: 120,
   benchmarkMaxRecordingSeconds: 240,
+  understoodShare: 0.75,
+  smoothHardWordsPer100: 5,
+  smoothPausedShare: 0.15,
 };
 
 const close = (actual: number | null | undefined, expected: number) =>

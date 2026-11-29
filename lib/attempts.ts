@@ -17,7 +17,10 @@ export function addAttempt(a: Attempt) {
   store.set([...store.get(), a]);
 }
 export function updateNote(id: string, note: string) {
-  store.set(store.get().map((a) => (a.id === id ? { ...a, note } : a)));
+  updateAttempt(id, { note });
+}
+export function updateAttempt(id: string, patch: Partial<Attempt>) {
+  store.set(store.get().map((a) => (a.id === id ? { ...a, ...patch } : a)));
 }
 export function clearAttempts() {
   store.set([]);

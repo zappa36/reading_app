@@ -2,6 +2,7 @@
 // be tested with plain Node (npm test).
 
 import type { Language, Settings } from "./sentences";
+import type { VoiceResult } from "./voice-questions";
 
 export type ScribeWord = { text: string; start: number | null; end: number | null };
 
@@ -24,6 +25,7 @@ export type Attempt = {
   scribeHints: ScribeResult; // Scribe with the sentence's words as key terms
   scribePlain: ScribeResult; // Scribe without key terms
   browser: BrowserResult; // browser's built-in recognition
+  voice?: VoiceResult; // the spoken questions after reading, if asked
 };
 
 /** Lowercase, drop punctuation, treat ß as ss. Umlauts are kept. */
@@ -114,9 +116,16 @@ export function wordCount(sentence: string): number {
   return splitWords(sentence).map(normalizeWord).filter(Boolean).length;
 }
 
+/** The sentences of a text, in order. */
+export function splitSentences(text: string): string[] {
+  return (text.match(/[^.!?…]+(?:[.!?…]+["'»«“”„]*|$)/g) ?? [])
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter((s) => wordCount(s) > 0);
+}
+
 /** Where each sentence of a text starts and ends in the word timeline (for one row per sentence). */
 export function sentenceRanges(text: string): { start: number; end: number }[] {
-  const sentences = (text.match(/[^.!?…]+(?:[.!?…]+["'»«“”„]*|$)/g) ?? []).filter((s) => wordCount(s) > 0);
+  const sentences = splitSentences(text);
   let start = 0;
   return sentences.map((s) => {
     const end = start + wordCount(s);

@@ -1,6 +1,6 @@
 # German Reading Buddy – Concept
 
-Nov 23, 2026 · Vincenzo · updated Nov 27, 2026 after the first speech test
+Nov 23, 2026 · Vincenzo · updated Nov 27, 2026 after the first speech test, and Nov 29, 2026 with spoken questions
 
 ## Goal
 
@@ -45,7 +45,7 @@ Session flow:
 1. **Hello:** the hero greets her, wearing her latest outfit.
 2. **Read a page aloud:** help stays locked.
 3. **Help unlocks after she has read the page:** word help and sentence chunking, starting with the words and sentences she found hard. Then the next page, back to step 2.
-4. **Questions, after the last page:** 2–3 questions, answered by clicking.
+4. **Questions, after the last page:** the hero asks a few questions out loud and she answers by talking (see Questions and answers).
 5. **Right answer:** she earns stars and spends them on outfits.
    **Wrong answer:** "look back together". The sentence that holds the answer lights up, and she tries again.
 
@@ -84,7 +84,18 @@ Every tap, and how far through the steps she went, is saved for the parent view.
 
 ## Questions and answers
 
-After the story come 2–3 multiple-choice questions, answered by clicking, so she has to read the question and the choices herself.
+Reading the words is not understanding them: on the speech test, a parent who doesn't speak German read the German story and got 100% "words recognised". So understanding is checked separately, by talking.
+
+**Spoken questions (the main understanding check).** After the story, the hero asks 3–5 short questions out loud and she answers by talking (an ElevenLabs voice agent; see Voice):
+
+- **About the whole story, the same for every child:** "Tell me briefly what happens in the story", then one simple "why" question. This catches reading fast without understanding.
+- **About the places where her reading was hard** (up to 3, from that reading's hard words): the meaning of a single hard word ("What is a *Mähne*?"), or one simple question about a sentence with several hard words or a stop on a small word like *einem*. Names are never asked about.
+- **Judging:** the agent judges each answer right, partly or not yet, and gives a short reason in English for the parent. It judges meaning only: German, Italian or English answers all count, and for a word an explanation, an example or a translation counts. At most one follow-up without hints ("Can you say a bit more?"), only when an answer is unclear or very short; an answer that is right only after the follow-up is "partly".
+- **How it talks:** the same short thanks after every answer, so she can't tell how it was judged; it never says an answer is wrong, never gives the answer, never reads or quotes the story, asks nothing personal, and says goodbye when she wants to stop.
+- **The parent can correct** any result; the scores update.
+- **Reading profile:** fluency and understanding together give one line for the parent, for example "Read fluently but didn't understand the story" (decoding without meaning) or "Found the reading hard but understood the story".
+
+**Click questions (practice and fallback).** Multiple-choice questions, answered by clicking, so she reads the question and the choices herself. Used when voice isn't possible (no microphone, a noisy room), and later as reading practice in the daily stories.
 
 - Word help works on questions and choices too, after she has tried reading them.
 - The mix: who, what and where for facts, plus one simple "why" question.
@@ -154,7 +165,8 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 | --- | --- | --- |
 | Reading speed | Syllables per second (and words per minute), from Scribe's word timings, first word to last. This is her teacher's main concern. | Higher at the same story level |
 | Pauses | Share of reading time spent in pauses over 1 second | Lower |
-| Understanding | Share of questions right on the first try | Higher |
+| Understanding | Spoken questions about the whole story: share answered right (partly right counts half). "Understood" from 75%. | Higher |
+| Hard places understood | Spoken questions about her hard words and sentences: share answered right | Higher |
 | Word help | Word taps per 100 words read | Lower |
 | Hard words | Possible hard words while reading (slow, pause before, not recognised) per 100 words read | Lower |
 | Italian help | Share of word taps that reach the Italian step | Lower: more is understood in German |
@@ -165,12 +177,12 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 - **Writing the benchmark texts:** we write them ourselves, not Claude at session time.
   - Three per school year (autumn, winter, spring), and a separate set for each curriculum: German as a partner language (her) and German as a first language. For year 2, about 50–75 words each, as one passage read in one go (one recording), in 3–4 short paragraphs, with one or two longer sentences (Berlin's own year 1–2 practice texts are 50–100 words).
   - Written to the curriculum level for the end of that year: for her, partner language level A/B, partly C (see Curriculum basis).
-  - Common, concrete words, mostly from the basic vocabulary for years 1–4, a neutral topic, a `{hero}` slot for the hero's name, and 2–3 questions with answer choices.
+  - Common, concrete words, mostly from the basic vocabulary for years 1–4, a neutral topic, a `{hero}` slot for the hero's name, 2 spoken questions (retell, and the "why" question, each with what a right answer must contain), and 2–3 click questions with answer choices as the fallback.
   - A native German speaker (for example her teacher) checks each text before it's used.
   - Once a text has been read by any child it never changes; a correction becomes a new version, so old and new readings are never mixed.
   - The three texts of a set follow the same pattern and are measured so they are equally hard (words, sentences, words per sentence, syllables per word). Each has exactly one longer sentence with *weil*, and that sentence holds the answer to the "why" question.
   - **Drafts:** year 2, German as a partner language, in [`content/benchmarks/year-2.md`](content/benchmarks/year-2.md) (v0.1, waiting for her teacher's check).
-- **Until the real app exists:** benchmark readings are done on the test site's Reading check page: the whole text in one recording, then the questions, with the results and a CSV export for parents.
+- **Until the real app exists:** benchmark readings are done on the test site's Reading check page: the whole text in one recording, then the spoken questions (or the click questions), with the results and a CSV export for parents.
 - **In the parent view:** one line per measure, month by month, starting from the baseline.
 - **She only sees stars,** never her speed or scores, so reading never feels like a test.
 - **Second opinion:** ask her teacher at parent-teacher meetings whether they notice the same change.
@@ -201,12 +213,14 @@ Test speech recognition on her voice before building anything else: it decides h
 - **Fluency, per sentence:** words per minute, syllables per second, the share of reading time spent in pauses, and the longest pause.
 - **Possible hard words:** slow words, words she paused before, and words strict Scribe didn't recognise.
 - **Reading a word is not knowing it:** German spelling is regular, so she can read a word fluently without knowing what it means. Hard words from her reading are one clue; her word taps and the questions after the story are the others.
+- **"Words recognised" is not a reading score:** it shows whether each word was said, not whether it was understood. Someone who doesn't speak German can score 100% by sounding the words out. The test site shows it last, as "words heard".
+- **Spoken questions (ElevenLabs Agents):** one agent, set up by `scripts/setup-agent.mjs`. For every conversation the app sends the story, the questions and the hard places as the agent's instructions (dynamic variables); the agent reports each result to the page through a `record_answer` tool and ends with `end_call`. Only the app can start a conversation, with a short-lived signed link from its server; the agent can't be called directly. It waits patiently (a child needs time to answer), speaks a little slower than normal, and a conversation lasts at most 5 minutes. `scripts/try-agent.mjs` runs a simulated child against it (text only) to check its behaviour after changing the instructions.
 - **Check the timings:** Scribe's word timings are estimates. In the speech test, compare the word timeline with the playback before relying on it. Never interrupt her mid-sentence: hard words are offered after the page.
 - **Not measured yet:** intonation and phrasing, the other half of fluency.
 - **Fallback:** if Scribe fails, a loudness timer unlocks help once she has spoken for a set share of the page's expected reading time.
 - **The hero's voice:** ElevenLabs text-to-speech, with a friendly, slow German voice for the hero and an Italian voice for the last help step. Generate each story's audio once and cache it in Supabase Storage, so replays cost nothing.
 - **Hardware:** the PC's built-in microphone first. A headset if the test is weak.
-- **Her recordings are never stored by the app:** they go to ElevenLabs, get transcribed and are thrown away. Check ElevenLabs' data-retention options before opening the app to other families.
+- **Her recordings are never stored by the app:** they go to ElevenLabs, get transcribed and are thrown away. For the spoken questions, the agent is set not to record audio, and ElevenLabs deletes the written conversation after 30 days. Check ElevenLabs' data-retention options again before opening the app to other families.
 
 ## Tech architecture
 
@@ -219,6 +233,7 @@ Components:
   - Story route: asks the Claude API for a story.
   - Listen route: sends each page recording to ElevenLabs Scribe twice (with and without the page's words as hints) to check she finished, time every word and find hard words.
   - Voice route: gets the hero's voice from ElevenLabs text-to-speech.
+  - Agent route: gives the browser a short-lived signed link for one spoken-questions conversation with the ElevenLabs agent. The conversation itself runs between the browser and ElevenLabs.
 - **Supabase:** Auth (parent email login), Postgres (profiles, stars, stories), row-level security (each parent sees only their own kids).
 - **Connections:** the reading screen calls the Vercel routes; each route calls its AI service; the browser saves progress and stars to Supabase; the story route saves stories to Supabase.
 
@@ -236,14 +251,15 @@ The browser reads and writes progress straight to Supabase; row-level security k
 | sentence_timings | child, story, sentence, word timings (word, start, end), date |
 | word_lookups | child, word, help step reached, date |
 | hard_words | child, story, word, reason (slow, pause before, not recognised), date |
-| answers | child, story, question, right on first try |
+| answers | child, story, question, kind (click, spoken about the whole story, spoken about a hard word or sentence), result (right, partly, not yet; or right on first try), the agent's reason, changed by parent yes/no |
 
 ## Privacy
 
 This is children's data, so keep as little as possible.
 
 - No audio stored, first names or nicknames only, no email for children.
-- No open chat with the AI: the child reads, taps and clicks; stories are generated on the server.
+- No open chat with the AI: the child reads, taps and clicks; stories are generated on the server. The only conversation is the spoken questions, and the voice agent sticks to fixed questions about the story she just read: it asks nothing personal and brings her back to the questions if she talks about something else.
+- The spoken questions go to ElevenLabs and to the language model that ElevenLabs runs the agent on (currently Google's Gemini). No audio is kept; the written conversation is deleted after 30 days. Both need to be covered by the data processing agreements before other families use it.
 - Before opening it to other families: parental consent under GDPR, a privacy notice, data processing agreements with each AI and speech provider, and a delete-account button. Check this with a privacy expert before launch.
 - The peer baseline needs its own explicit opt-in, shows only anonymous figures for groups large enough that no child can be recognised, and can be switched off at any time (see Measuring progress).
 
@@ -260,7 +276,8 @@ The three main risks are strangers calling your server routes on your bill, one 
 | A child opens the parent view | The PIN is stored hashed, never in plain text. Lock for a few minutes after 5 wrong tries. Ask for the PIN again after inactivity. |
 | Others read cached audio or stories | A private Supabase Storage bucket, with audio served through short-lived signed URLs. |
 | Oversized or junk recordings | The listen route rejects recordings longer than about 4 minutes (she reads slowly, and a whole benchmark text is one recording) or larger than 4 MB (Vercel accepts up to 4.5 MB). |
-| Prompt injection | The child never types free text, so there is no way in; story requests are built only from stored settings. |
+| Prompt injection | The child never types free text; story requests are built only from stored settings. She does talk to the voice agent, but its instructions come from the app, it can only record a result and end the call, and the worst case is a wrong judgment, which the parent can correct. |
+| Someone uses the voice agent on your bill | The agent only accepts signed links from the agent route. Until milestone 2 the route only checks that the request comes from the site itself; from milestone 2 it needs a Supabase session and a rate limit like the other routes. |
 | Personal data in logs | Log errors and IDs only: no names, story text or transcripts. |
 
 Keep dependencies updated with Dependabot on the GitHub repo, and add a security check to every milestone: RLS on each new table, a session check on each new route.
@@ -269,7 +286,7 @@ Keep dependencies updated with Dependabot on the GitHub repo, and add a security
 
 Build one milestone at a time, and test each with her before starting the next. Export this doc as Markdown, put it in the repo as the spec, and point Claude Code at one milestone per session.
 
-1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it, and a **Reading check** page for the benchmark texts, so benchmark readings can start before the real app exists.)*
+1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it, a **Reading check** page for the benchmark texts, so benchmark readings can start before the real app exists, and the **spoken questions** after reading on both pages.)*
 2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles (including birth month and year, school year, native language, school type, German as first or partner language, and when German reading started), PIN.
 3. **Story engine:** a server route that calls Claude and returns the story JSON, saved in Supabase.
 4. **Reading screen:** pages, the Scribe checks (did she finish, word timings and fluency), help locked until she has read the page, word help with her hard words first, chunking.

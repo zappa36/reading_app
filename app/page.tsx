@@ -14,13 +14,23 @@ import {
 } from "@/lib/compare";
 import { startRecording, type Recording } from "@/lib/recorder";
 import { transcribe } from "@/lib/transcribe-client";
+import {
+  describeVoiceAnswers,
+  midSentencePausedShare,
+  pickHardSpots,
+  readingProfile,
+  readingWasSmooth,
+  summariseVoice,
+} from "@/lib/voice-questions";
 import { Timeline, TimelineLegend } from "./timeline";
+import { meaningOf, VoiceQuestions, VoiceResults } from "./voice-questions";
 import {
   addAttempt,
   clearAttempts,
   getAttempts,
   getServerAttempts,
   subscribe,
+  updateAttempt,
   updateNote,
 } from "@/lib/attempts";
 
@@ -35,6 +45,18 @@ function pct(m: { percent: number } | null): string {
 function yesNo(b: boolean | null): string {
   return b == null ? "–" : b ? "yes" : "no";
 }
+
+/** Reading flow and understanding of an attempt, for the table, the CSV and the details. */
+function understandingOf(a: Attempt, r: ReturnType<typeof analyse>) {
+  const f = r.fluency;
+  const smooth = f
+    ? readingWasSmooth(f.timeline.length, r.hardWords?.length ?? 0, midSentencePausedShare(f, SETTINGS), SETTINGS)
+    : null;
+  const voice = a.voice ? summariseVoice(a.voice, SETTINGS, LANGUAGES[a.language].questions.length) : null;
+  const profile = voice && smooth !== null ? readingProfile(smooth, voice.understanding) : null;
+  return { smooth, voice, profile };
+}
+const UNDERSTOOD_SHORT = { understood: "yes", partly: "partly", not_yet: "not yet" } as const;
 
 export default function SpeechTestPage() {
   const attempts = useSyncExternalStore(subscribe, getAttempts, getServerAttempts);
@@ -112,7 +134,8 @@ export default function SpeechTestPage() {
   function exportCsv() {
     const header = [
       "attempt", "time", "reader", "language", "text", "note", "recording_s",
-      "scribe_hints_pct", "scribe_plain_pct", "browser_pct",
+      "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
+      "heard_scribe_hints_pct", "heard_scribe_plain_pct", "heard_browser_pct",
       "reading_s", "wpm", "syllables_per_s", "paused_pct", "longest_pause_s", "longest_pause_before",
       "pauses_over_1s", "word_timings_s", "possible_hard_words",
       "finished", "finished_backup_loudness", "expected_s", "spoke_loudness_s",
@@ -121,9 +144,14 @@ export default function SpeechTestPage() {
     const rows = shown.map((a) => {
       const r = analyse(a, SETTINGS);
       const f = r.fluency;
+      const u = understandingOf(a, r);
       return [
         attempts.indexOf(a) + 1, new Date(a.createdAt).toLocaleString(), a.reader ?? "", a.language, a.sentence, a.note,
         fmt(a.recordingSeconds),
+        u.voice?.understanding ? UNDERSTOOD_SHORT[u.voice.understanding] : "",
+        u.voice?.overallScore == null ? "" : Math.round(u.voice.overallScore * 100),
+        u.voice?.spotScore == null ? "" : Math.round(u.voice.spotScore * 100),
+        u.profile ?? "", a.voice ? describeVoiceAnswers(a.voice) : "",
         r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
         fmt(f?.readingSeconds), fmt(f?.wpm, 0), fmt(f?.syllablesPerSecond),
         f ? Math.round(f.pausedShare * 100) : "", fmt(f?.longestPause?.seconds), f?.longestPause?.before ?? "",
@@ -176,9 +204,9 @@ export default function SpeechTestPage() {
           </nav>
         </div>
         <p className="muted">
-          Read the text aloud in one go. Scribe (twice: with and without the text&apos;s words as hints)
-          and the browser&apos;s own recognition show what they heard. Switch to English to try it
-          yourself.
+          Read the story aloud in one go, then a voice buddy asks a few questions about it: about the
+          whole story, and about the places where the reading was hard. That shows whether it was
+          understood, not only read. Switch to English to try it yourself.
         </p>
       </header>
 
@@ -277,9 +305,7 @@ export default function SpeechTestPage() {
                   <th>Reader</th>
                   <th>Lang</th>
                   <th>Note</th>
-                  <th>Scribe + hints</th>
-                  <th>Scribe</th>
-                  <th>Browser</th>
+                  <th>Understood?</th>
                   <th>Reading s</th>
                   <th>wpm</th>
                   <th>Syll/s</th>
@@ -287,11 +313,15 @@ export default function SpeechTestPage() {
                   <th>Longest pause</th>
                   <th>Hard words</th>
                   <th>Finished?</th>
+                  <th>Heard (Scribe + hints)</th>
+                  <th>Heard (Scribe)</th>
+                  <th>Heard (browser)</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((a) => {
                   const r = analyse(a, SETTINGS);
+                  const u = understandingOf(a, r);
                   return (
                     <tr
                       key={a.id}
@@ -302,9 +332,11 @@ export default function SpeechTestPage() {
                       <td>{a.reader || "–"}</td>
                       <td>{a.language.toUpperCase()}</td>
                       <td>{a.note}</td>
-                      <td>{pct(r.scribeHints)}</td>
-                      <td>{pct(r.scribePlain)}</td>
-                      <td>{pct(r.browser)}</td>
+                      <td>
+                        {u.voice?.understanding
+                          ? `${UNDERSTOOD_SHORT[u.voice.understanding]} (${Math.round((u.voice.overallScore ?? 0) * 100)}%)`
+                          : "–"}
+                      </td>
                       <td>{fmt(r.fluency?.readingSeconds)}</td>
                       <td>{fmt(r.fluency?.wpm, 0)}</td>
                       <td>{fmt(r.fluency?.syllablesPerSecond)}</td>
@@ -312,6 +344,9 @@ export default function SpeechTestPage() {
                       <td>{r.fluency?.longestPause ? `${fmt(r.fluency.longestPause.seconds)} s` : "–"}</td>
                       <td>{r.hardWords?.length ?? "–"}</td>
                       <td>{yesNo(r.finished)}</td>
+                      <td>{pct(r.scribeHints)}</td>
+                      <td>{pct(r.scribePlain)}</td>
+                      <td>{pct(r.browser)}</td>
                     </tr>
                   );
                 })}
@@ -320,8 +355,10 @@ export default function SpeechTestPage() {
           </div>
         )}
         <p className="muted small">
-          Click a row to see its details. Paused = share of reading time spent in pauses over{" "}
-          {SETTINGS.pauseSeconds} s. Results are kept in this browser only; audio is never saved.
+          Click a row to see its details. Understood = the questions about the whole story. Paused = share
+          of reading time spent in pauses over {SETTINGS.pauseSeconds} s. Heard = how many of the
+          story&apos;s words the speech recognition heard: it shows the words were said, not that they were
+          understood. Results are kept in this browser only; audio is never saved.
         </p>
       </section>
     </main>
@@ -351,12 +388,14 @@ function AttemptDetails({
 }) {
   const r = analyse(a, SETTINGS);
   const f = r.fluency;
+  const u = understandingOf(a, r);
+  const story = LANGUAGES[a.language];
   const needed = r.expectedSeconds * SETTINGS.readCheckShare;
   const lastWordHeard = r.scribeHints?.words.filter((w) => w.text.replace(/[^\p{L}\p{N}]/gu, "")).at(-1)?.matched;
   const services = [
     { label: "Scribe with hints", result: a.scribeHints, match: r.scribeHints },
     { label: "Scribe, no hints", result: a.scribePlain, match: r.scribePlain },
-    { label: `Browser (${LANGUAGES[a.language].browserLang})`, result: a.browser, match: r.browser },
+    { label: `Browser (${story.browserLang})`, result: a.browser, match: r.browser },
   ];
 
   return (
@@ -364,7 +403,7 @@ function AttemptDetails({
       <div className="row">
         <h2>
           Attempt {number}
-          {a.reader ? ` · ${a.reader}` : ""} · {LANGUAGES[a.language].label}
+          {a.reader ? ` · ${a.reader}` : ""} · {story.label}
         </h2>
         <span className="muted small">{new Date(a.createdAt).toLocaleString()}</span>
       </div>
@@ -384,26 +423,26 @@ function AttemptDetails({
         <p className="muted small">Playback is only available for the latest recording.</p>
       )}
 
-      <table className="compare">
-        <tbody>
-          {services.map((s) => (
-            <tr key={s.label}>
-              <th>{s.label}</th>
-              <td className="big">{pct(s.match)}</td>
-              <td>
-                {s.match ? <Words words={s.match.words} lang={a.language} /> : null}
-                <div className="muted small">
-                  {s.result.ok ? `Heard: “${s.result.text}”` : <span className="error">{s.result.error}</span>}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted small">
-        <span className="w hit">green</span> = recognised, <span className="w miss">red</span> = missed
-        (case and punctuation ignored).
-      </p>
+      <h3>Understanding: questions by voice</h3>
+      {a.sentence !== story.text ? (
+        <p className="muted">Only for readings of the current story.</p>
+      ) : a.voice ? (
+        <VoiceResults
+          voice={a.voice}
+          overallQuestions={story.questions.length}
+          smooth={u.smooth}
+          onChange={(voice) => updateAttempt(a.id, { voice })}
+          onRedo={() => updateAttempt(a.id, { voice: undefined })}
+        />
+      ) : (
+        <VoiceQuestions
+          language={a.language}
+          story={a.sentence}
+          questions={story.questions}
+          hardSpots={pickHardSpots(a.sentence, r.hardWords ?? [], 3, story.names)}
+          onDone={(voice) => updateAttempt(a.id, { voice })}
+        />
+      )}
 
       <h3>Fluency</h3>
       {f ? (
@@ -434,6 +473,16 @@ function AttemptDetails({
                 "–"
               )}
             </li>
+            {u.smooth !== null && (
+              <li>
+                The reading <b>{u.smooth ? "flowed" : "didn't flow yet"}</b>
+                <span className="muted small">
+                  {" "}
+                  (flows = at most {SETTINGS.smoothHardWordsPer100} hard words per 100 words and at most{" "}
+                  {Math.round(SETTINGS.smoothPausedShare * 100)}% of the time in pauses inside sentences)
+                </span>
+              </li>
+            )}
             <li className="muted small">
               Timings from {f.source}. Recording length {fmt(a.recordingSeconds)} s.
             </li>
@@ -459,6 +508,7 @@ function AttemptDetails({
                   h.slowSeconds !== null && `slow (${fmt(h.slowSeconds)} s)`,
                   h.pauseBeforeSeconds !== null && `pause before (${fmt(h.pauseBeforeSeconds)} s)`,
                   h.notRecognised && "not recognised by Scribe without hints",
+                  meaningOf(a.voice, h.word),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -469,8 +519,7 @@ function AttemptDetails({
       )}
       <p className="muted small">
         Slow words and words the reader stopped before, plus words Scribe without hints didn&apos;t
-        recognise (a minor clue). These are only clues: ask her what the words mean and write it in the
-        note.
+        recognise (a minor clue). The voice buddy asks about up to three of these places.
       </p>
 
       <h3>Finished reading?</h3>
@@ -489,6 +538,32 @@ function AttemptDetails({
           needed → {yesNo(r.readCheckLoudness)}
         </li>
       </ul>
+
+      <h3>Words heard by the speech recognition</h3>
+      <p className="muted small">
+        This only shows whether each word was said. It is not a reading score: someone who doesn&apos;t
+        speak German can still get a high number by sounding the words out.
+      </p>
+      <table className="compare">
+        <tbody>
+          {services.map((s) => (
+            <tr key={s.label}>
+              <th>{s.label}</th>
+              <td className="big">{pct(s.match)}</td>
+              <td>
+                {s.match ? <Words words={s.match.words} lang={a.language} /> : null}
+                <div className="muted small">
+                  {s.result.ok ? `Heard: “${s.result.text}”` : <span className="error">{s.result.error}</span>}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">
+        <span className="w hit">green</span> = heard, <span className="w miss">red</span> = missed (case and
+        punctuation ignored).
+      </p>
     </section>
   );
 }

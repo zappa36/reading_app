@@ -29,8 +29,8 @@ the Reading check the Record / Stop button stays at the bottom of the screen whi
 
 ## What the page does
 
-She reads a short story (Mia the little unicorn, six sentences) aloud in one go, and the same
-recording goes to:
+She reads a short story (Mia the little unicorn, six sentences) aloud in one go, then a voice
+buddy asks her a few questions about it (see **Questions by voice** below). The recording goes to:
 
 - **Scribe with hints**: ElevenLabs Scribe (`scribe_v3`), in the page's language,
   with Italian as a second language and the text's words as key terms.
@@ -45,8 +45,8 @@ parent who doesn't read German can try the page.
 
 Each attempt shows:
 
-- **Recognition:** the words each service recognised (green) and missed (red).
-- **Fluency**, the main measure: a timeline with one block per word, as wide as the time it
+- **Understanding: questions by voice** (see below).
+- **Fluency**, the main reading measure: a timeline with one block per word, as wide as the time it
   took (slow words in orange, pauses as dotted gaps), plus words per minute, syllables per
   second, the share of time spent in pauses over 1 second, and the longest pause. Timings come
   from Scribe with hints, which finds the most words.
@@ -54,8 +54,38 @@ Each attempt shows:
   without hints didn't recognise.
 - **Finished reading?:** Scribe with hints heard most of the words, including the last one.
   A loudness timer (no AI) is shown as the backup check if Scribe fails.
+- **Words heard by the speech recognition:** the words each service heard (green) and missed
+  (red). This is not a reading score: it shows whether the words were said, not whether they
+  were understood.
 
 All attempts are listed in a table with a CSV export (including every word's timing).
+
+## Questions by voice
+
+After reading, press **▶ Fragen starten** (or **▶ Start the questions** in English). A voice
+buddy (an ElevenLabs voice agent) asks out loud:
+
+1. two questions about the whole story, the same for every child: "Tell me briefly what
+   happens" and one "why" question. These catch reading fast without understanding;
+2. up to three questions about the places where the reading was hard: what a hard word means,
+   or a simple question about a hard sentence.
+
+The child answers by talking, in German, Italian or English. The buddy judges each answer
+(right, partly or not yet) with a short reason in English, and never tells the child whether an
+answer was right. You see each question and answer with an English translation, can change any
+result, and get one line combining reading and understanding, for example *"Read fluently but
+didn't understand the story"*. It takes about two minutes; a quiet room helps.
+
+- The conversation runs between the browser and ElevenLabs. The app's server only hands out a
+  short-lived signed link (`/api/agent-session`), so the agent can't be used by anyone else.
+- The agent records no audio, and ElevenLabs deletes the written conversation after 30 days.
+- The agent is set up by `scripts/setup-agent.mjs` (run it again after changing its settings).
+  The story, questions and rules it gets are written in `lib/voice-questions.ts`.
+  `scripts/try-agent.mjs` runs a pretend child against it (text only) and prints the
+  conversation and the results, to check its behaviour after a change:
+  `ELEVENLABS_API_KEY=... node scripts/try-agent.mjs`
+- The key needs the **ElevenLabs Agents** permission as well as speech to text. The agent's ID
+  is in the code; set `ELEVENLABS_AGENT_ID` to use another one.
 
 ## Testing with different children
 
@@ -73,8 +103,9 @@ texts she reads once a season, so her fluency can be compared fairly over time.
 
 - Choose the text (this season's is picked for you), type her hero's name and press **Start**.
   Use the same hero name every time; it's left out of the timing.
-- She reads the whole text in one go (Record, then Stop; up to 4 minutes), then answers three
-  questions by clicking.
+- She reads the whole text in one go (Record, then Stop; up to 4 minutes), then the voice buddy
+  asks her questions about it. If voice doesn't work (no microphone, a noisy room), **Use the
+  click questions instead** shows three multiple-choice questions.
 - You then see the results for the whole text and paragraph by paragraph, and every reading check is
   listed with a CSV export. Chrome's own speech recognition isn't used on this page.
 - The texts are in `lib/benchmarks.ts`, with a copy for the teacher in
@@ -85,12 +116,15 @@ was pushed, and shows which version is live.
 
 ## Change the text
 
-Edit [`lib/sentences.ts`](lib/sentences.ts) (the German and English texts). The "finished" share, the slow-word factor, the
-pause length and the backup loudness check are set there too.
+Edit [`lib/sentences.ts`](lib/sentences.ts) (the German and English texts, and the spoken questions with what a
+right answer must contain). The "finished" share, the slow-word factor, the pause length, when a
+reading counts as flowing, when the story counts as understood and the backup loudness check are
+set there too.
 
 ## Privacy
 
-- Audio is never saved. The server forwards it to ElevenLabs and keeps nothing.
+- Audio is never saved. The server forwards it to ElevenLabs and keeps nothing. The voice
+  buddy's conversations aren't recorded either (see Questions by voice).
   Playback uses a copy in browser memory that's replaced by the next recording.
 - Results (text and numbers only) are kept in this browser's local storage until you press Clear.
 - ElevenLabs keeps request logs by default; their zero-retention mode is for enterprise
@@ -98,4 +132,4 @@ pause length and the backup loudness check are set there too.
 
 ## Tests
 
-`npm test` runs the word-matching, timing and server-route tests.
+`npm test` runs the word-matching, timing, spoken-questions and server-route tests.

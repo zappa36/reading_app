@@ -12,6 +12,7 @@ import {
   type Pause,
 } from "./compare.ts";
 import type { Language, Settings } from "./sentences.ts";
+import type { VoiceResult } from "./voice-questions.ts";
 
 export type Season = "autumn" | "winter" | "spring";
 
@@ -26,6 +27,8 @@ export type Benchmark = {
   // One passage, read in one go. Paragraphs are only line breaks for easier reading.
   paragraphs: { text: string; english: string }[];
   questions: { question: string; english: string; options: string[]; optionsEnglish: string[]; answer: number }[];
+  // Asked by voice after reading; `expected` says what a right answer must contain.
+  spokenQuestions: { question: string; expected: string }[];
 };
 
 export const HERO_SLOT = "{hero}";
@@ -57,6 +60,16 @@ export const BENCHMARKS: Benchmark[] = [
         text: "{hero} legt Äste und viele Blätter zusammen. Jetzt hat der Igel ein warmes Haus. Er kann bis zum Frühling schlafen.",
         english:
           "{hero} puts branches and lots of leaves together. Now the hedgehog has a warm house. He can sleep until spring.",
+      },
+    ],
+    spokenQuestions: [
+      {
+        question: "Erzähl mir kurz: Was passiert in der Geschichte?",
+        expected: "A little hedgehog looks out of a pile of leaves; it needs a warm house for the winter because the nights are cold; the hero puts branches and leaves together into a warm house, so it can sleep until spring.",
+      },
+      {
+        question: "Warum sucht der Igel ein Haus?",
+        expected: "Because it is (already very) cold at night / for the winter.",
       },
     ],
     questions: [
@@ -110,6 +123,16 @@ export const BENCHMARKS: Benchmark[] = [
         english: "{hero} brings seeds and water from the house. The bird pecks and pecks. Then he sings a happy song.",
       },
     ],
+    spokenQuestions: [
+      {
+        question: "Erzähl mir kurz: Was passiert in der Geschichte?",
+        expected: "A little bird on the fence is cold and hungry because it can't find food under the snow; the hero brings seeds and water; the bird eats and sings a happy song.",
+      },
+      {
+        question: "Warum findet der Vogel kein Futter?",
+        expected: "Because the ground under the snow is hard and cold (the food is under the snow).",
+      },
+    ],
     questions: [
       {
         question: "Was baut {hero}?",
@@ -161,6 +184,16 @@ export const BENCHMARKS: Benchmark[] = [
         english: "{hero} makes a path through the grass. The little duck runs to the water. At last she is back with her mum.",
       },
     ],
+    spokenQuestions: [
+      {
+        question: "Erzähl mir kurz: Was passiert in der Geschichte?",
+        expected: "A little duck sits in the tall grass looking for its mum; the other ducks are already on the pond; it can't find the way because the grass is so tall; the hero makes a path, and the duck gets back to its mum.",
+      },
+      {
+        question: "Warum findet die kleine Ente den Weg nicht?",
+        expected: "Because the grass is so tall.",
+      },
+    ],
     questions: [
       {
         question: "Wohin geht {hero}?",
@@ -208,7 +241,8 @@ export type BenchmarkRun = {
   heroName: string;
   note: string;
   reading: Attempt | null; // the whole passage, one recording
-  answers: ({ firstTryRight: boolean; tries: number } | null)[];
+  answers: ({ firstTryRight: boolean; tries: number } | null)[]; // the click questions
+  voice?: VoiceResult; // the spoken questions, if asked
   finishedAt: string | null;
 };
 

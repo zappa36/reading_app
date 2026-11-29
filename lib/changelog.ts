@@ -10,6 +10,21 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-29T20:09:12Z",
+    title: "Questions by voice: does she understand what she reads?",
+    details: [
+      "After reading, press “▶ Fragen starten”: a voice buddy asks a few questions out loud and the child answers by talking, in German, Italian or English. It takes about two minutes. On the Speech test you can try it yourself in English with the Mia story.",
+      "First two questions about the whole story, the same for every child (“Tell me briefly what happens” and one “why” question). These catch reading fast without understanding, like when you read the German story without speaking German.",
+      "Then up to three questions about the places where the reading was hard: what a slow or hard word means, or a simple question about a sentence where she stopped.",
+      "The buddy judges each answer right, partly or not yet, with a short reason in English, and shows you the question and the answer in English. It never tells the child whether an answer was right. If you disagree, change the result.",
+      "The results start with one line that combines reading and understanding, for example “Read fluently but didn't understand the story”. The tables and CSV have a new “Understood?” column.",
+      "Reading check: the voice questions are now the main questions. “Use the click questions instead” brings back the multiple-choice ones, for example without a microphone.",
+      "“% recognised” is now called “Words heard” and moved to the end: it only shows that the words were said, not that they were understood.",
+      "“The reading flowed” no longer counts the normal pause after a full stop.",
+      "Privacy: the conversation runs on ElevenLabs; no audio is kept, and the written conversation is deleted there after 30 days. Results stay in your browser.",
+    ],
+  },
+  {
     time: "2026-11-29T10:19:55Z",
     title: "Reader name, for testing with different children",
     details: [

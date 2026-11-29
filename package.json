@@ -7,9 +7,10 @@
     "build": "next build",
     "start": "next start --hostname localhost",
     "lint": "eslint",
-    "test": "node --test lib/compare.test.ts lib/benchmarks.test.ts app/api/transcribe/route.test.ts"
+    "test": "node --test lib/compare.test.ts lib/benchmarks.test.ts lib/voice-questions.test.ts app/api/transcribe/route.test.ts app/api/agent-session/route.test.ts"
   },
   "dependencies": {
+    "@elevenlabs/client": "^1.38.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

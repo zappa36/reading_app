@@ -18,7 +18,17 @@ import { describeHardWord, keytermsFor, toCsv, type Attempt, type HardWord } fro
 import { startRecording, type Recording } from "@/lib/recorder";
 import { LANGUAGES, SETTINGS } from "@/lib/sentences";
 import { transcribe } from "@/lib/transcribe-client";
+import {
+  describeVoiceAnswers,
+  midSentencePausedShare,
+  pickHardSpots,
+  readingProfile,
+  readingWasSmooth,
+  summariseVoice,
+  type VoiceResult,
+} from "@/lib/voice-questions";
 import { Timeline, TimelineLegend } from "../timeline";
+import { meaningOf, VoiceQuestions, VoiceResults } from "../voice-questions";
 
 type Phase = "idle" | "recording" | "checking";
 type View = "setup" | "reading" | "questions" | "done";
@@ -38,6 +48,17 @@ function label(b: Benchmark): string {
 function heroOf(name: string): string {
   return name.trim().split(/\s+/)[0] || "Luna";
 }
+/** Reading flow and understanding of a reading check, for the table, the CSV and the results. */
+function understandingOf(run: BenchmarkRun, b: Benchmark | undefined) {
+  const s = summariseRun(run, SETTINGS);
+  const f = s.read ? (s.analysis?.fluency ?? null) : null;
+  const smooth = f ? readingWasSmooth(s.words, s.hardWords.length, midSentencePausedShare(f, SETTINGS), SETTINGS) : null;
+  const voice = run.voice ? summariseVoice(run.voice, SETTINGS, b?.spokenQuestions.length) : null;
+  const profile = voice && smooth !== null ? readingProfile(smooth, voice.understanding) : null;
+  return { s, smooth, voice, profile };
+}
+const UNDERSTOOD_SHORT = { understood: "yes", partly: "partly", not_yet: "not yet" } as const;
+
 /** Which paragraph (1-based) a word in the passage belongs to. */
 function paragraphOf(index: number, ranges: { start: number; end: number }[]): number {
   return ranges.findIndex((r) => index >= r.start && index < r.end) + 1;
@@ -67,6 +88,8 @@ export default function ReadingCheckPage() {
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[][]>([]);
+  // Questions by voice (the buddy) or by clicking (multiple choice, the fallback).
+  const [askBy, setAskBy] = useState<"voice" | "click">("voice");
   // English for the parent is hidden at the start of every reading check: she
   // speaks English, so seeing it could help her understand the German.
   const [showEnglish, setShowEnglish] = useState(false);
@@ -110,6 +133,7 @@ export default function ReadingCheckPage() {
     setError(null);
     setShowEnglish(false);
     setPicked(r.answers.map(() => []));
+    setAskBy(!r.voice && r.answers.some((a) => a !== null) ? "click" : "voice");
     setView(r.reading ? "questions" : "reading");
   }
 
@@ -181,6 +205,11 @@ export default function ReadingCheckPage() {
     }
   }
 
+  function saveVoice(id: string, voice: VoiceResult | undefined) {
+    const latest = getRuns().find((r) => r.id === id);
+    if (latest) saveRun({ ...latest, voice });
+  }
+
   function finishRun() {
     if (!run) return;
     saveRun({ ...run, finishedAt: new Date().toISOString() });
@@ -201,11 +230,12 @@ export default function ReadingCheckPage() {
       "reading", "date", "reader", "text", "version", "hero_name", "note", "finished", "read",
       "reading_s_without_hero", "words", "syllables", "wpm", "syllables_per_s", "paused_pct",
       "longest_pause_s", "longest_pause_before", "possible_hard_words",
-      "questions_right_first_try", "questions_answered", "word_timings_s",
+      "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
+      "click_questions_right_first_try", "click_questions_answered", "word_timings_s",
     ];
     const rows = shown.map((r) => {
       const b = benchmarkOf(r);
-      const s = summariseRun(r, SETTINGS);
+      const { s, voice, profile } = understandingOf(r, b);
       const ranges = b ? paragraphRanges(b, r.heroName) : [];
       return [
         runs.indexOf(r) + 1, new Date(r.createdAt).toLocaleString(), r.reader ?? "",
@@ -215,7 +245,11 @@ export default function ReadingCheckPage() {
         s.pausedShare === null ? "" : Math.round(s.pausedShare * 100),
         fmt(s.longestPause?.seconds), s.longestPause?.before ?? "",
         s.hardWords.map((h) => `paragraph ${paragraphOf(h.index, ranges)}: ${describeHardWord(h)}`).join(" | "),
-        s.questionsRightFirstTry, s.questionsAnswered,
+        voice?.understanding ? UNDERSTOOD_SHORT[voice.understanding] : "",
+        voice?.overallScore == null ? "" : Math.round(voice.overallScore * 100),
+        voice?.spotScore == null ? "" : Math.round(voice.spotScore * 100),
+        profile ?? "", r.voice ? describeVoiceAnswers(r.voice) : "",
+        s.questionsAnswered ? s.questionsRightFirstTry : "", s.questionsAnswered || "",
         s.analysis?.fluency?.timeline
           .map((w) => (w.start === null || w.end === null ? `${w.word} ?` : `${w.word} ${fmt(w.end - w.start)}`))
           .join(" | ") ?? "",
@@ -280,6 +314,46 @@ export default function ReadingCheckPage() {
     );
   }
 
+  if (view === "questions" && run && bench && askBy === "voice") {
+    const text = passageText(bench, run.heroName);
+    return (
+      <main>
+        <section className="card reader">
+          <h2 lang="de">Fragen</h2>
+          {run.voice ? (
+            <>
+              <p className="page-text" lang="de">
+                Super gemacht!
+              </p>
+              <p className="muted small">All questions are done. Press Fertig to see the results.</p>
+            </>
+          ) : (
+            <VoiceQuestions
+              language={bench.language}
+              story={text}
+              questions={bench.spokenQuestions}
+              hardSpots={pickHardSpots(text, summariseRun(run, SETTINGS).hardWords, 3, [run.heroName])}
+              onDone={(voice) => saveVoice(run.id, voice)}
+            />
+          )}
+          <div className="row gap center">
+            <button className="record" onClick={finishRun} disabled={!run.voice}>
+              Fertig
+            </button>
+            <button onClick={leaveRun}>Stop the reading check</button>
+          </div>
+          {!run.voice && (
+            <p className="small center">
+              <button className="link" onClick={() => setAskBy("click")}>
+                Use the click questions instead
+              </button>
+            </p>
+          )}
+        </section>
+      </main>
+    );
+  }
+
   if (view === "questions" && run && bench) {
     const allSolved = run.answers.every((a) => a !== null);
     return (
@@ -333,6 +407,13 @@ export default function ReadingCheckPage() {
             </button>
             <button onClick={leaveRun}>Stop the reading check</button>
           </div>
+          {!run.voice && (
+            <p className="small">
+              <button className="link" onClick={() => setAskBy("voice")}>
+                Use the voice questions instead
+              </button>
+            </p>
+          )}
         </section>
         <ParentEnglish show={showEnglish} onToggle={() => setShowEnglish(!showEnglish)} />
       </main>
@@ -354,8 +435,9 @@ export default function ReadingCheckPage() {
           </nav>
         </div>
         <p className="muted">
-          The child reads a fixed benchmark text aloud in one go, then answers three questions. The same
-          text each season shows whether their reading is getting more fluent.
+          The child reads a fixed benchmark text aloud in one go, then a voice buddy asks questions about
+          it. The same text each season shows whether their reading is getting more fluent, and whether
+          they understand what they read.
         </p>
       </header>
 
@@ -461,14 +543,15 @@ export default function ReadingCheckPage() {
                   <th>Paused</th>
                   <th>Longest pause</th>
                   <th>Hard words</th>
-                  <th>Questions</th>
+                  <th>Understood?</th>
+                  <th>Click questions</th>
                   <th>Note</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((r) => {
                   const b = benchmarkOf(r);
-                  const s = summariseRun(r, SETTINGS);
+                  const { s, voice } = understandingOf(r, b);
                   return (
                     <tr key={r.id} className={r.id === selected?.id ? "selected" : ""} onClick={() => setSelectedId(r.id)}>
                       <td>{runs.indexOf(r) + 1}</td>
@@ -485,8 +568,11 @@ export default function ReadingCheckPage() {
                       <td>{s.longestPause ? `${fmt(s.longestPause.seconds)} s` : "–"}</td>
                       <td>{s.read ? s.hardWords.length : "–"}</td>
                       <td>
-                        {s.questionsRightFirstTry}/{r.answers.length} first try
+                        {voice?.understanding
+                          ? `${UNDERSTOOD_SHORT[voice.understanding]} (${Math.round((voice.overallScore ?? 0) * 100)}%)`
+                          : "–"}
                       </td>
+                      <td>{s.questionsAnswered ? `${s.questionsRightFirstTry}/${r.answers.length} first try` : "–"}</td>
                       <td>{r.note}</td>
                     </tr>
                   );
@@ -519,7 +605,7 @@ function HardWordReasons({ h }: { h: HardWord }) {
 
 function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => void }) {
   const b = benchmarkOf(run);
-  const s = summariseRun(run, SETTINGS);
+  const { s, smooth } = understandingOf(run, b);
   if (!b) return null;
   const ranges = paragraphRanges(b, run.heroName);
   const f = s.analysis?.fluency ?? null;
@@ -568,10 +654,16 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
               "–"
             )}
           </li>
-          <li>
-            Questions right on the first try: <b>{s.questionsRightFirstTry}</b> of {run.answers.length}
-            {s.questionsAnswered < run.answers.length && ` (${run.answers.length - s.questionsAnswered} not answered)`}
-          </li>
+          {smooth !== null && (
+            <li>
+              The reading <b>{smooth ? "flowed" : "didn't flow yet"}</b>
+              <span className="muted small">
+                {" "}
+                (flows = at most {SETTINGS.smoothHardWordsPer100} hard words per 100 words and at most{" "}
+                {Math.round(SETTINGS.smoothPausedShare * 100)}% of the time in pauses inside sentences)
+              </span>
+            </li>
+          )}
           {run.reading && !run.reading.scribeHints.ok && (
             <li className="error">Scribe failed: {run.reading.scribeHints.error}</li>
           )}
@@ -592,6 +684,7 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
                   <b>{h.word}</b>{" "}
                   <span className="muted">
                     paragraph {paragraphOf(h.index, ranges)} · <HardWordReasons h={h} />
+                    {meaningOf(run.voice, h.word) && ` · ${meaningOf(run.voice, h.word)}`}
                   </span>
                 </li>
               ))}
@@ -600,30 +693,46 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
         </>
       )}
 
-      <h3>Questions</h3>
-      <ol className="run-questions">
-        {b.questions.map((q, qi) => {
-          const ans = run.answers[qi];
-          return (
-            <li key={qi}>
-              <p lang={b.language}>{fillHero(q.question, run.heroName)}</p>
-              <p className="muted small">
-                {fillHero(q.english, run.heroName)} Right answer: <span lang={b.language}>{q.options[q.answer]}</span>{" "}
-                ({q.optionsEnglish[q.answer]})
-              </p>
-              <p className="small">
-                <b>
-                  {ans === null
-                    ? "Not answered"
-                    : ans.firstTryRight
-                      ? "Right on the first try"
-                      : `Right after ${ans.tries} tries`}
-                </b>
-              </p>
-            </li>
-          );
-        })}
-      </ol>
+      <h3>Understanding: questions by voice</h3>
+      {run.voice ? (
+        <VoiceResults
+          voice={run.voice}
+          overallQuestions={b.spokenQuestions.length}
+          smooth={smooth}
+          onChange={(voice) => saveRun({ ...run, voice })}
+        />
+      ) : (
+        <p className="muted">Not asked{s.questionsAnswered ? " (the click questions were used)" : ""}.</p>
+      )}
+
+      {s.questionsAnswered > 0 && (
+        <>
+          <h3>Click questions</h3>
+          <ol className="run-questions">
+            {b.questions.map((q, qi) => {
+              const ans = run.answers[qi];
+              return (
+                <li key={qi}>
+                  <p lang={b.language}>{fillHero(q.question, run.heroName)}</p>
+                  <p className="muted small">
+                    {fillHero(q.english, run.heroName)} Right answer: <span lang={b.language}>{q.options[q.answer]}</span>{" "}
+                    ({q.optionsEnglish[q.answer]})
+                  </p>
+                  <p className="small">
+                    <b>
+                      {ans === null
+                        ? "Not answered"
+                        : ans.firstTryRight
+                          ? "Right on the first try"
+                          : `Right after ${ans.tries} tries`}
+                    </b>
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
 
       {f && (
         <>
