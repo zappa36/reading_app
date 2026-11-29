@@ -29,17 +29,17 @@ the Reading check the Record / Stop button stays at the bottom of the screen whi
 
 ## What the page does
 
-For each sentence she reads aloud, the same recording goes to:
+She reads a short text (four sentences) aloud in one go, and the same recording goes to:
 
 - **Scribe with hints**: ElevenLabs Scribe (`scribe_v3`), in the page's language,
-  with Italian as a second language and the sentence's words as key terms.
+  with Italian as a second language and the text's words as key terms.
 - **Scribe, no hints**: the same without key terms. If only the hinted score is
   high, the hints are covering up misread words.
 - **Browser**: Chrome's built-in recognition (de-DE or en-US). Chrome sends this audio
   to Google.
 
-A **Deutsch / English** switch at the top changes the sentences and the language both
-services listen for. The English sentences are translations of the German ones, so a
+A **Deutsch / English** switch at the top changes the text and the language both
+services listen for. The English text is a translation of the German one, so a
 parent who doesn't read German can try the page.
 
 Each attempt shows:
@@ -73,9 +73,9 @@ texts she reads once a season, so her fluency can be compared fairly over time.
 The **What's new** page (`/changelog`, linked at the top) lists every change with the time it
 was pushed, and shows which version is live.
 
-## Change the sentences
+## Change the text
 
-Edit [`lib/sentences.ts`](lib/sentences.ts) (German and English lists). The "finished" share, the slow-word factor, the
+Edit [`lib/sentences.ts`](lib/sentences.ts) (the German and English texts). The "finished" share, the slow-word factor, the
 pause length and the backup loudness check are set there too.
 
 ## Privacy

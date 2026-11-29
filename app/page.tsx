@@ -7,6 +7,7 @@ import {
   analyse,
   describeHardWord,
   keytermsFor,
+  sentenceRanges,
   toCsv,
   type Attempt,
   type WordMatch,
@@ -38,7 +39,6 @@ function yesNo(b: boolean | null): string {
 export default function SpeechTestPage() {
   const attempts = useSyncExternalStore(subscribe, getAttempts, getServerAttempts);
   const [language, setLanguage] = useState<Language>("de");
-  const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("idle");
   const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -47,7 +47,7 @@ export default function SpeechTestPage() {
   const [playback, setPlayback] = useState<{ id: string; url: string } | null>(null);
   const recordingRef = useRef<Recording | null>(null);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const sentences = LANGUAGES[language].sentences;
+  const text = LANGUAGES[language].text;
 
   useEffect(() => () => recordingRef.current?.cancel(), []);
 
@@ -76,7 +76,7 @@ export default function SpeechTestPage() {
     setLevel(0);
 
     const result = await rec.stop();
-    const sentence = sentences[index];
+    const sentence = text;
     const [scribeHints, scribePlain] = await Promise.all([
       transcribe(result.audio, keytermsFor(sentence), language),
       transcribe(result.audio, [], language),
@@ -87,7 +87,7 @@ export default function SpeechTestPage() {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       language,
-      sentenceIndex: index,
+      sentenceIndex: 0,
       sentence,
       note: previous.length ? previous[previous.length - 1].note : "",
       recordingSeconds: result.recordingSeconds,
@@ -107,7 +107,7 @@ export default function SpeechTestPage() {
 
   function exportCsv() {
     const header = [
-      "attempt", "time", "language", "sentence_no", "sentence", "note", "recording_s",
+      "attempt", "time", "language", "text", "note", "recording_s",
       "scribe_hints_pct", "scribe_plain_pct", "browser_pct",
       "reading_s", "wpm", "syllables_per_s", "paused_pct", "longest_pause_s", "longest_pause_before",
       "pauses_over_1s", "word_timings_s", "possible_hard_words",
@@ -118,7 +118,7 @@ export default function SpeechTestPage() {
       const r = analyse(a, SETTINGS);
       const f = r.fluency;
       return [
-        i + 1, new Date(a.createdAt).toLocaleString(), a.language, a.sentenceIndex + 1, a.sentence, a.note,
+        i + 1, new Date(a.createdAt).toLocaleString(), a.language, a.sentence, a.note,
         fmt(a.recordingSeconds),
         r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
         fmt(f?.readingSeconds), fmt(f?.wpm, 0), fmt(f?.syllablesPerSecond),
@@ -168,9 +168,9 @@ export default function SpeechTestPage() {
           </nav>
         </div>
         <p className="muted">
-          Read the sentence aloud. Scribe (twice: with and without the sentence&apos;s words as
-          hints) and the browser&apos;s own recognition show what they heard. Switch to English to
-          try it yourself.
+          Read the text aloud in one go. Scribe (twice: with and without the text&apos;s words as hints)
+          and the browser&apos;s own recognition show what they heard. Switch to English to try it
+          yourself.
         </p>
       </header>
 
@@ -182,47 +182,32 @@ export default function SpeechTestPage() {
               className={l === language ? "on" : ""}
               aria-pressed={l === language}
               disabled={busy}
-              onClick={() => {
-                setLanguage(l);
-                setIndex(0);
-              }}
+              onClick={() => setLanguage(l)}
             >
               {LANGUAGES[l].label}
             </button>
           ))}
         </div>
 
-        <div className="nav">
-          <button onClick={() => setIndex((i) => i - 1)} disabled={busy || index === 0}>
-            ◀
-          </button>
-          <span className="muted">
-            Sentence {index + 1} of {sentences.length}
-          </span>
-          <button onClick={() => setIndex((i) => i + 1)} disabled={busy || index === sentences.length - 1}>
-            ▶
-          </button>
+        <div className="passage" lang={language}>
+          <p>{text}</p>
         </div>
 
-        <p className="sentence" lang={language}>
-          {sentences[index]}
-        </p>
-
-        <button
-          className={`record ${phase}`}
-          onClick={phase === "recording" ? finish : start}
-          disabled={phase === "checking"}
-        >
-          {phase === "recording" ? "■ Stop" : phase === "checking" ? "Checking…" : "● Record"}
-        </button>
-
-        <div className="meter" aria-hidden>
-          <div style={{ width: `${phase === "recording" ? level * 100 : 0}%` }} />
+        {/* On phones these controls stay at the bottom of the screen while reading. */}
+        <div className="reading-controls">
+          <button
+            className={`record ${phase}`}
+            onClick={phase === "recording" ? finish : start}
+            disabled={phase === "checking"}
+          >
+            {phase === "recording" ? "■ Stop" : phase === "checking" ? "Checking…" : "● Record"}
+          </button>
+          <div className="meter" aria-hidden>
+            <div style={{ width: `${phase === "recording" ? level * 100 : 0}%` }} />
+          </div>
+          <p className="muted small">{phase === "recording" ? `Recording… ${elapsed.toFixed(0)} s` : "\u00a0"}</p>
+          {error && <p className="error">{error}</p>}
         </div>
-        <p className="muted small">
-          {phase === "recording" ? `Recording… ${elapsed.toFixed(0)} s` : " "}
-        </p>
-        {error && <p className="error">{error}</p>}
       </section>
 
       {selected && (
@@ -255,7 +240,6 @@ export default function SpeechTestPage() {
                 <tr>
                   <th>#</th>
                   <th>Lang</th>
-                  <th>Sentence</th>
                   <th>Note</th>
                   <th>Scribe + hints</th>
                   <th>Scribe</th>
@@ -280,7 +264,6 @@ export default function SpeechTestPage() {
                     >
                       <td>{i + 1}</td>
                       <td>{a.language.toUpperCase()}</td>
-                      <td>{a.sentenceIndex + 1}</td>
                       <td>{a.note}</td>
                       <td>{pct(r.scribeHints)}</td>
                       <td>{pct(r.scribePlain)}</td>
@@ -343,7 +326,7 @@ function AttemptDetails({
     <section className="card">
       <div className="row">
         <h2>
-          Attempt {number} · {LANGUAGES[a.language].label} · sentence {a.sentenceIndex + 1}
+          Attempt {number} · {LANGUAGES[a.language].label}
         </h2>
         <span className="muted small">{new Date(a.createdAt).toLocaleString()}</span>
       </div>
@@ -387,7 +370,11 @@ function AttemptDetails({
       <h3>Fluency</h3>
       {f ? (
         <>
-          <Timeline fluency={f} hardWords={r.hardWords} lang={a.language} />
+          <div className="timeline-rows">
+            {sentenceRanges(a.sentence).map((range, i) => (
+              <Timeline key={i} fluency={f} hardWords={r.hardWords} lang={a.language} range={range} />
+            ))}
+          </div>
           <TimelineLegend />
           <ul>
             <li>

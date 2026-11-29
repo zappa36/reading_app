@@ -9,6 +9,7 @@ import {
   keytermsFor,
   matchWords,
   normalizeWord,
+  sentenceRanges,
   toCsv,
   type Attempt,
 } from "./compare.ts";
@@ -205,6 +206,15 @@ test("findHardWords finds nothing in smooth reading, and null without any Scribe
   );
   assert.deepEqual(smooth.hardWords, []);
   assert.equal(findHardWords(null, null, settings), null);
+});
+
+test("sentenceRanges finds each sentence's words in a text", () => {
+  assert.deepEqual(sentenceRanges("Der Hund spielt im Garten. Oma backt einen großen Kuchen. Nach der Schule!"), [
+    { start: 0, end: 5 },
+    { start: 5, end: 10 },
+    { start: 10, end: 13 },
+  ]);
+  assert.deepEqual(sentenceRanges("Ein Satz ohne Punkt"), [{ start: 0, end: 4 }]);
 });
 
 test("toCsv escapes quotes, commas and newlines", () => {

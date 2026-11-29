@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-29T10:00:36Z",
+    title: "Speech test: one text instead of four sentences",
+    details: [
+      "The four sentences are now shown together as one short text, read in one go with one recording. The ◀ ▶ buttons are gone.",
+      "The results compare the whole text word by word, and the timeline is drawn one row per sentence.",
+      "A recording on this page can now last up to 3 minutes.",
+      "Attempts saved before this change are still listed.",
+    ],
+  },
+  {
     time: "2026-11-29T09:01:00Z",
     title: "Works on phones and tablets",
     details: [

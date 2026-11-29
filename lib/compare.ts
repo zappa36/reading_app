@@ -113,6 +113,18 @@ export function wordCount(sentence: string): number {
   return splitWords(sentence).map(normalizeWord).filter(Boolean).length;
 }
 
+/** Where each sentence of a text starts and ends in the word timeline (for one row per sentence). */
+export function sentenceRanges(text: string): { start: number; end: number }[] {
+  const sentences = (text.match(/[^.!?…]+(?:[.!?…]+["'»«“”„]*|$)/g) ?? []).filter((s) => wordCount(s) > 0);
+  let start = 0;
+  return sentences.map((s) => {
+    const end = start + wordCount(s);
+    const range = { start, end };
+    start = end;
+    return range;
+  });
+}
+
 /**
  * Rough syllable count from groups of vowels. Good enough for German. For
  * English, a final silent "e" is dropped and "y" before a vowel counts as a

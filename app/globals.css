@@ -643,3 +643,9 @@ td {
     font-size: 1.15rem;
   }
 }
+
+/* Speech test: one timeline row per sentence */
+.timeline-rows {
+  display: grid;
+  gap: 6px;
+}
