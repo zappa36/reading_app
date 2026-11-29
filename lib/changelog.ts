@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-29T10:19:55Z",
+    title: "Reader name, for testing with different children",
+    details: [
+      "Both pages have a Reader box: type the child's first name or a nickname before they read. It keeps the last name used, so you only change it when the child changes.",
+      "Every attempt and reading check is saved with the reader's name. The tables have a Reader column and a Show menu to see one child at a time, and the CSV includes the name.",
+      "The Reading check's wording no longer assumes your daughter is the reader.",
+    ],
+  },
+  {
     time: "2026-11-29T10:14:37Z",
     title: "Speech test: a short story about Mia the unicorn",
     details: [

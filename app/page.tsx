@@ -45,6 +45,9 @@ export default function SpeechTestPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playback, setPlayback] = useState<{ id: string; url: string } | null>(null);
+  // The reader box starts with the last reader's name, until it's changed.
+  const [readerInput, setReaderInput] = useState<string | null>(null);
+  const [readerFilter, setReaderFilter] = useState("all");
   const recordingRef = useRef<Recording | null>(null);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const text = LANGUAGES[language].text;
@@ -90,6 +93,7 @@ export default function SpeechTestPage() {
       sentenceIndex: 0,
       sentence,
       note: previous.length ? previous[previous.length - 1].note : "",
+      reader: reader.trim(),
       recordingSeconds: result.recordingSeconds,
       loudnessSpokenSeconds: result.loudnessSpokenSeconds,
       scribeHints,
@@ -107,18 +111,18 @@ export default function SpeechTestPage() {
 
   function exportCsv() {
     const header = [
-      "attempt", "time", "language", "text", "note", "recording_s",
+      "attempt", "time", "reader", "language", "text", "note", "recording_s",
       "scribe_hints_pct", "scribe_plain_pct", "browser_pct",
       "reading_s", "wpm", "syllables_per_s", "paused_pct", "longest_pause_s", "longest_pause_before",
       "pauses_over_1s", "word_timings_s", "possible_hard_words",
       "finished", "finished_backup_loudness", "expected_s", "spoke_loudness_s",
       "scribe_hints_text", "scribe_plain_text", "browser_text",
     ];
-    const rows = attempts.map((a, i) => {
+    const rows = shown.map((a) => {
       const r = analyse(a, SETTINGS);
       const f = r.fluency;
       return [
-        i + 1, new Date(a.createdAt).toLocaleString(), a.language, a.sentence, a.note,
+        attempts.indexOf(a) + 1, new Date(a.createdAt).toLocaleString(), a.reader ?? "", a.language, a.sentence, a.note,
         fmt(a.recordingSeconds),
         r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
         fmt(f?.readingSeconds), fmt(f?.wpm, 0), fmt(f?.syllablesPerSecond),
@@ -154,7 +158,11 @@ export default function SpeechTestPage() {
   }
 
   const busy = phase !== "idle";
-  const selected = attempts.find((a) => a.id === selectedId) ?? attempts[attempts.length - 1];
+  const lastReader = attempts.length ? (attempts[attempts.length - 1].reader ?? "") : "";
+  const reader = readerInput ?? lastReader;
+  const readers = [...new Set(attempts.map((a) => a.reader ?? "").filter(Boolean))];
+  const shown = readerFilter === "all" ? attempts : attempts.filter((a) => (a.reader ?? "") === readerFilter);
+  const selected = attempts.find((a) => a.id === selectedId) ?? shown[shown.length - 1];
   const selectedNo = selected ? attempts.indexOf(selected) + 1 : 0;
 
   return (
@@ -175,6 +183,18 @@ export default function SpeechTestPage() {
       </header>
 
       <section className="card reader">
+        <label className="reader-field">
+          Reader
+          <input
+            id="reader"
+            value={reader}
+            onChange={(e) => setReaderInput(e.target.value)}
+            placeholder="First name or nickname"
+            maxLength={30}
+            disabled={busy}
+          />
+        </label>
+
         <div className="langs" role="group" aria-label="Language">
           {(Object.keys(LANGUAGES) as Language[]).map((l) => (
             <button
@@ -225,7 +245,20 @@ export default function SpeechTestPage() {
         <div className="row">
           <h2>All attempts</h2>
           <div className="row gap">
-            <button onClick={exportCsv} disabled={attempts.length === 0}>
+            {readers.length > 1 && (
+              <label className="filter">
+                Show
+                <select id="reader-filter" value={readerFilter} onChange={(e) => setReaderFilter(e.target.value)}>
+                  <option value="all">All readers</option>
+                  {readers.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button onClick={exportCsv} disabled={shown.length === 0}>
               Export CSV
             </button>
             <button onClick={clearAll} disabled={attempts.length === 0 || busy}>
@@ -241,6 +274,7 @@ export default function SpeechTestPage() {
               <thead>
                 <tr>
                   <th>#</th>
+                  <th>Reader</th>
                   <th>Lang</th>
                   <th>Note</th>
                   <th>Scribe + hints</th>
@@ -256,7 +290,7 @@ export default function SpeechTestPage() {
                 </tr>
               </thead>
               <tbody>
-                {attempts.map((a, i) => {
+                {shown.map((a) => {
                   const r = analyse(a, SETTINGS);
                   return (
                     <tr
@@ -264,7 +298,8 @@ export default function SpeechTestPage() {
                       className={a.id === selected?.id ? "selected" : ""}
                       onClick={() => setSelectedId(a.id)}
                     >
-                      <td>{i + 1}</td>
+                      <td>{attempts.indexOf(a) + 1}</td>
+                      <td>{a.reader || "–"}</td>
                       <td>{a.language.toUpperCase()}</td>
                       <td>{a.note}</td>
                       <td>{pct(r.scribeHints)}</td>
@@ -328,7 +363,8 @@ function AttemptDetails({
     <section className="card">
       <div className="row">
         <h2>
-          Attempt {number} · {LANGUAGES[a.language].label}
+          Attempt {number}
+          {a.reader ? ` · ${a.reader}` : ""} · {LANGUAGES[a.language].label}
         </h2>
         <span className="muted small">{new Date(a.createdAt).toLocaleString()}</span>
       </div>

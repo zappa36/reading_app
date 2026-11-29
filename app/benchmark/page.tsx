@@ -13,6 +13,7 @@ import {
   type BenchmarkRun,
 } from "@/lib/benchmarks";
 import { deleteRun, getRuns, getServerRuns, saveRun, subscribeRuns } from "@/lib/benchmark-runs";
+import { getAttempts, getServerAttempts, subscribe as subscribeAttempts } from "@/lib/attempts";
 import { describeHardWord, keytermsFor, toCsv, type Attempt, type HardWord } from "@/lib/compare";
 import { startRecording, type Recording } from "@/lib/recorder";
 import { LANGUAGES, SETTINGS } from "@/lib/sentences";
@@ -44,6 +45,7 @@ function paragraphOf(index: number, ranges: { start: number; end: number }[]): n
 
 export default function ReadingCheckPage() {
   const runs = useSyncExternalStore(subscribeRuns, getRuns, getServerRuns);
+  const attempts = useSyncExternalStore(subscribeAttempts, getAttempts, getServerAttempts);
   // The current season is only known in the browser (not when the page is built).
   const season = useSyncExternalStore(
     noSubscribe,
@@ -55,6 +57,9 @@ export default function ReadingCheckPage() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [heroName, setHeroName] = useState("Luna");
   const [note, setNote] = useState("");
+  // The reader box starts with the last reader's name (here or on the speech test), until it's changed.
+  const [readerInput, setReaderInput] = useState<string | null>(null);
+  const [readerFilter, setReaderFilter] = useState("all");
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -70,6 +75,13 @@ export default function ReadingCheckPage() {
 
   useEffect(() => () => recordingRef.current?.cancel(), []);
 
+  const lastReader =
+    (runs.length ? runs[runs.length - 1].reader : undefined) ??
+    (attempts.length ? attempts[attempts.length - 1].reader : undefined) ??
+    "";
+  const reader = readerInput ?? lastReader;
+  const readers = [...new Set(runs.map((r) => r.reader ?? "").filter(Boolean))];
+  const shown = readerFilter === "all" ? runs : runs.filter((r) => (r.reader ?? "") === readerFilter);
   const seasonal = BENCHMARKS.find((b) => b.season === season) ?? BENCHMARKS[0];
   const chosen = BENCHMARKS.find((b) => b.id === pickedId) ?? seasonal;
   const run = runs.find((r) => r.id === activeRunId) ?? null;
@@ -81,6 +93,7 @@ export default function ReadingCheckPage() {
       createdAt: new Date().toISOString(),
       benchmarkId: chosen.id,
       version: chosen.version,
+      reader: reader.trim(),
       heroName: heroOf(heroName),
       note,
       reading: null,
@@ -185,17 +198,18 @@ export default function ReadingCheckPage() {
 
   function exportCsv() {
     const header = [
-      "reading", "date", "text", "version", "hero_name", "note", "finished", "read",
+      "reading", "date", "reader", "text", "version", "hero_name", "note", "finished", "read",
       "reading_s_without_hero", "words", "syllables", "wpm", "syllables_per_s", "paused_pct",
       "longest_pause_s", "longest_pause_before", "possible_hard_words",
       "questions_right_first_try", "questions_answered", "word_timings_s",
     ];
-    const rows = runs.map((r, i) => {
+    const rows = shown.map((r) => {
       const b = benchmarkOf(r);
       const s = summariseRun(r, SETTINGS);
       const ranges = b ? paragraphRanges(b, r.heroName) : [];
       return [
-        i + 1, new Date(r.createdAt).toLocaleString(), b ? `${SEASON_LABEL[b.season]}: ${b.title}` : r.benchmarkId,
+        runs.indexOf(r) + 1, new Date(r.createdAt).toLocaleString(), r.reader ?? "",
+        b ? `${SEASON_LABEL[b.season]}: ${b.title}` : r.benchmarkId,
         r.version, r.heroName, r.note, r.finishedAt ? "yes" : "no", s.read ? "yes" : "no",
         fmt(s.readingSeconds), s.words, s.syllables, fmt(s.wpm, 0), fmt(s.syllablesPerSecond),
         s.pausedShare === null ? "" : Math.round(s.pausedShare * 100),
@@ -327,7 +341,7 @@ export default function ReadingCheckPage() {
 
   // ---------- Setup, results and list (for parents) ----------
 
-  const selected = runs.find((r) => r.id === selectedId) ?? runs[runs.length - 1];
+  const selected = runs.find((r) => r.id === selectedId) ?? shown[shown.length - 1];
 
   return (
     <main>
@@ -340,8 +354,8 @@ export default function ReadingCheckPage() {
           </nav>
         </div>
         <p className="muted">
-          She reads a fixed benchmark text aloud in one go, then answers three questions. The same text
-          each season shows whether her reading is getting more fluent.
+          The child reads a fixed benchmark text aloud in one go, then answers three questions. The same
+          text each season shows whether their reading is getting more fluent.
         </p>
       </header>
 
@@ -356,6 +370,16 @@ export default function ReadingCheckPage() {
 
       <section className="card setup">
         <h2>Start a reading check</h2>
+        <label>
+          Reader
+          <input
+            id="reader"
+            value={reader}
+            onChange={(e) => setReaderInput(e.target.value)}
+            placeholder="First name or nickname"
+            maxLength={30}
+          />
+        </label>
         <label>
           Text
           <select id="benchmark" value={chosen.id} onChange={(e) => setPickedId(e.target.value)}>
@@ -380,13 +404,13 @@ export default function ReadingCheckPage() {
           <EnglishCopy benchmark={chosen} hero={heroOf(heroName)} />
         </details>
         <p className="muted small">
-          She reads the whole text in one recording (up to {SETTINGS.benchmarkMaxRecordingSeconds / 60}{" "}
-          minutes). While she reads, a <b>Show English for me</b> button lets you follow along. It starts
-          hidden each time: she speaks English, so seeing it could help her understand the German.
+          The child reads the whole text in one recording (up to {SETTINGS.benchmarkMaxRecordingSeconds / 60}{" "}
+          minutes). While they read, a <b>Show English for me</b> button lets you follow along. It starts
+          hidden each time, because a child who knows English could use it to understand the German.
         </p>
         <p className="muted small">
           Use the same hero name every time. It&apos;s left out of the timing. The texts are draft v
-          {chosen.version} until her teacher has checked them; a corrected text becomes a new version, and
+          {chosen.version} until a teacher has checked them; a corrected text becomes a new version, and
           readings of this version stay comparable with each other.
         </p>
         <div>
@@ -401,9 +425,24 @@ export default function ReadingCheckPage() {
       <section className="card">
         <div className="row">
           <h2>All reading checks</h2>
-          <button onClick={exportCsv} disabled={runs.length === 0}>
-            Export CSV
-          </button>
+          <div className="row gap">
+            {readers.length > 1 && (
+              <label className="filter">
+                Show
+                <select id="reader-filter" value={readerFilter} onChange={(e) => setReaderFilter(e.target.value)}>
+                  <option value="all">All readers</option>
+                  {readers.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button onClick={exportCsv} disabled={shown.length === 0}>
+              Export CSV
+            </button>
+          </div>
         </div>
         {runs.length === 0 ? (
           <p className="muted">No reading checks yet.</p>
@@ -413,6 +452,7 @@ export default function ReadingCheckPage() {
               <thead>
                 <tr>
                   <th>#</th>
+                  <th>Reader</th>
                   <th>Date</th>
                   <th>Text</th>
                   <th>Reading s</th>
@@ -426,12 +466,13 @@ export default function ReadingCheckPage() {
                 </tr>
               </thead>
               <tbody>
-                {runs.map((r, i) => {
+                {shown.map((r) => {
                   const b = benchmarkOf(r);
                   const s = summariseRun(r, SETTINGS);
                   return (
                     <tr key={r.id} className={r.id === selected?.id ? "selected" : ""} onClick={() => setSelectedId(r.id)}>
-                      <td>{i + 1}</td>
+                      <td>{runs.indexOf(r) + 1}</td>
+                      <td>{r.reader || "–"}</td>
                       <td>{new Date(r.createdAt).toLocaleDateString()}</td>
                       <td>
                         {b ? `${SEASON_LABEL[b.season]} v${r.version}` : r.benchmarkId}
@@ -487,6 +528,7 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
     <section className="card">
       <div className="row">
         <h2>
+          {run.reader ? `${run.reader} · ` : ""}
           {SEASON_LABEL[b.season]}: <span lang="de">{b.title}</span> · v{run.version}
         </h2>
         <span className="muted small">{new Date(run.createdAt).toLocaleString()}</span>

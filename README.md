@@ -57,6 +57,15 @@ Each attempt shows:
 
 All attempts are listed in a table with a CSV export (including every word's timing).
 
+## Testing with different children
+
+Both pages have a **Reader** box: type the child's first name or a nickname before they read.
+It keeps the last name you used, so you only change it when the child changes. The tables
+show who read each time, a **Show** menu filters them by reader, and the CSV includes the name.
+
+Names and results stay in the browser on that device. The recordings go to ElevenLabs to be
+transcribed, so ask the other children's parents before testing with them.
+
 ## Reading check
 
 The **Reading check** page (`/benchmark`, linked at the top) is for the benchmark texts: fixed

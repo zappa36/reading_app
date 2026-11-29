@@ -649,3 +649,31 @@ td {
   display: grid;
   gap: 6px;
 }
+
+/* Reader name and the "Show: reader" filter */
+.reader-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+.reader-field input,
+.filter select {
+  font: inherit;
+  font-weight: 400;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.reader-field input {
+  width: min(240px, 100%);
+  min-width: 0;
+}
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

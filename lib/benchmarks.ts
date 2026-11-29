@@ -204,6 +204,7 @@ export type BenchmarkRun = {
   createdAt: string;
   benchmarkId: string;
   version: string;
+  reader?: string; // who read it (first name or nickname)
   heroName: string;
   note: string;
   reading: Attempt | null; // the whole passage, one recording

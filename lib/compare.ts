@@ -14,6 +14,7 @@ export type BrowserResult = { ok: true; text: string } | { ok: false; error: str
 export type Attempt = {
   id: string;
   createdAt: string; // ISO time
+  reader?: string; // who read it (first name or nickname); missing in older attempts
   language: Language;
   sentenceIndex: number;
   sentence: string;
