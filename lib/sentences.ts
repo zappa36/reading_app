@@ -44,6 +44,8 @@ export const SETTINGS = {
   readCheckShare: 0.6,
   // Recording stops by itself after this long.
   maxRecordingSeconds: 120,
+  // On the Reading check the whole benchmark text is one recording, which a slow reader may need a while for.
+  benchmarkMaxRecordingSeconds: 240,
 };
 
 export type Settings = typeof SETTINGS;

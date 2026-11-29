@@ -39,7 +39,7 @@ Körner, pickt, piept, Teich, endlich*.
 
 ## Autumn: Der kleine Igel
 
-| Page | German | English |
+| Paragraph | German | English |
 | --- | --- | --- |
 | 1 | Es ist Herbst. Die Blätter sind rot und gelb. {hero} spielt im Park. | It is autumn. The leaves are red and yellow. {hero} is playing in the park. |
 | 2 | Unter einem Baum liegt ein Berg aus Blättern. Plötzlich raschelt es. | Under a tree there is a mountain of leaves. Suddenly something rustles. |
@@ -62,7 +62,7 @@ Körner, pickt, piept, Teich, endlich*.
 
 ## Winter: Der Vogel im Schnee
 
-| Page | German | English |
+| Paragraph | German | English |
 | --- | --- | --- |
 | 1 | Es ist Winter. Überall liegt weißer Schnee. {hero} baut einen großen Schneemann. | It is winter. There is white snow everywhere. {hero} is building a big snowman. |
 | 2 | Auf dem Zaun sitzt ein kleiner Vogel. Er ist ganz still und friert. | A little bird is sitting on the fence. He is very quiet and cold. |
@@ -85,7 +85,7 @@ Körner, pickt, piept, Teich, endlich*.
 
 ## Spring: Die kleine Ente
 
-| Page | German | English |
+| Paragraph | German | English |
 | --- | --- | --- |
 | 1 | Es ist Frühling. Die Sonne ist warm. {hero} geht zum Teich. | It is spring. The sun is warm. {hero} goes to the pond. |
 | 2 | Im Gras sitzt eine kleine Ente. Sie piept laut und sucht ihre Mama. | A little duck is sitting in the grass. She is peeping loudly and looking for her mum. |

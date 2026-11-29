@@ -163,14 +163,14 @@ Compare her with herself: a baseline from her first week, then one fair check a 
 - **Baseline:** the average of her first 5 sessions.
 - **Monthly check (benchmark text):** once a month, one of a small set of fixed benchmark texts for her school year: the same texts for every child, written and reviewed once, not generated per child. Daily stories differ per child and get harder as she improves, so only the benchmark texts compare like with like: with her own earlier readings and, later, with other children. Only the hero's name changes, so to her it looks like part of her adventure; the name is left out of the timing.
 - **Writing the benchmark texts:** we write them ourselves, not Claude at session time.
-  - Three per school year (autumn, winter, spring), and a separate set for each curriculum: German as a partner language (her) and German as a first language. For year 2, about 50–75 words each, split into 3–4 short pages, with one or two longer sentences (Berlin's own year 1–2 practice texts are 50–100 words).
+  - Three per school year (autumn, winter, spring), and a separate set for each curriculum: German as a partner language (her) and German as a first language. For year 2, about 50–75 words each, as one passage read in one go (one recording), in 3–4 short paragraphs, with one or two longer sentences (Berlin's own year 1–2 practice texts are 50–100 words).
   - Written to the curriculum level for the end of that year: for her, partner language level A/B, partly C (see Curriculum basis).
   - Common, concrete words, mostly from the basic vocabulary for years 1–4, a neutral topic, a `{hero}` slot for the hero's name, and 2–3 questions with answer choices.
   - A native German speaker (for example her teacher) checks each text before it's used.
   - Once a text has been read by any child it never changes; a correction becomes a new version, so old and new readings are never mixed.
   - The three texts of a set follow the same pattern and are measured so they are equally hard (words, sentences, words per sentence, syllables per word). Each has exactly one longer sentence with *weil*, and that sentence holds the answer to the "why" question.
   - **Drafts:** year 2, German as a partner language, in [`content/benchmarks/year-2.md`](content/benchmarks/year-2.md) (v0.1, waiting for her teacher's check).
-- **Until the real app exists:** benchmark readings are done on the test site's Reading check page: one page at a time, then the questions, with the results and a CSV export for parents.
+- **Until the real app exists:** benchmark readings are done on the test site's Reading check page: the whole text in one recording, then the questions, with the results and a CSV export for parents.
 - **In the parent view:** one line per measure, month by month, starting from the baseline.
 - **She only sees stars,** never her speed or scores, so reading never feels like a test.
 - **Second opinion:** ask her teacher at parent-teacher meetings whether they notice the same change.
@@ -259,7 +259,7 @@ The three main risks are strangers calling your server routes on your bill, one 
 | One family sees another's data | Row-level security on every table, with policies tied to the parent's user ID. Test it with a second account. |
 | A child opens the parent view | The PIN is stored hashed, never in plain text. Lock for a few minutes after 5 wrong tries. Ask for the PIN again after inactivity. |
 | Others read cached audio or stories | A private Supabase Storage bucket, with audio served through short-lived signed URLs. |
-| Oversized or junk recordings | The listen route rejects recordings longer than about 3 minutes (she reads slowly, so a page can take a while) or larger than 4 MB (Vercel accepts up to 4.5 MB). |
+| Oversized or junk recordings | The listen route rejects recordings longer than about 4 minutes (she reads slowly, and a whole benchmark text is one recording) or larger than 4 MB (Vercel accepts up to 4.5 MB). |
 | Prompt injection | The child never types free text, so there is no way in; story requests are built only from stored settings. |
 | Personal data in logs | Log errors and IDs only: no names, story text or transcripts. |
 

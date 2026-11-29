@@ -50,8 +50,9 @@ texts she reads once a season, so her fluency can be compared fairly over time.
 
 - Choose the text (this season's is picked for you), type her hero's name and press **Start**.
   Use the same hero name every time; it's left out of the timing.
-- She reads one page at a time (Record, Stop, Next), then answers three questions by clicking.
-- You then see the results for the whole text and page by page, and every reading check is
+- She reads the whole text in one go (Record, then Stop; up to 4 minutes), then answers three
+  questions by clicking.
+- You then see the results for the whole text and paragraph by paragraph, and every reading check is
   listed with a CSV export. Chrome's own speech recognition isn't used on this page.
 - The texts are in `lib/benchmarks.ts`, with a copy for the teacher in
   `content/benchmarks/year-2.md`.

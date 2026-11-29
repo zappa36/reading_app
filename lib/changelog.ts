@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-29T08:25:48Z",
+    title: "Reading check: the whole text in one go",
+    details: [
+      "She now reads the benchmark text as one passage: the four paragraphs are on one screen, with one Record and one Stop, then the questions.",
+      "A recording on this page can last up to 4 minutes, enough for a slow reader.",
+      "The results show the whole reading, with the timeline drawn one row per paragraph. Pauses between paragraphs count as pause time but don't mark a word as hard.",
+      "Reading checks done in the old page-by-page way are no longer listed, because the two ways aren't measured the same.",
+    ],
+  },
+  {
     time: "2026-11-28T09:48:03Z",
     title: "English for you on the Reading check",
     details: [

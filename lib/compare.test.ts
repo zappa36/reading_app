@@ -21,6 +21,7 @@ const settings: Settings = {
   expectedWordsPerMinute: 60,
   readCheckShare: 0.6,
   maxRecordingSeconds: 120,
+  benchmarkMaxRecordingSeconds: 240,
 };
 
 const close = (actual: number | null | undefined, expected: number) =>

@@ -11,14 +11,19 @@ export function Timeline({
   fluency,
   hardWords,
   lang,
+  range,
 }: {
   fluency: Fluency;
   hardWords: HardWord[] | null;
   lang: string;
+  range?: { start: number; end: number }; // draw only these words (e.g. one paragraph)
 }) {
   const hardAt = new Map((hardWords ?? []).map((h) => [h.index, h]));
+  const start = range?.start ?? 0;
+  const words = fluency.timeline.slice(start, range?.end ?? fluency.timeline.length);
   const items: ReactNode[] = [];
-  fluency.timeline.forEach((w, i) => {
+  words.forEach((w, n) => {
+    const i = start + n;
     if (w.gapBefore !== null && w.gapBefore >= 0.15) {
       const long = w.gapBefore > SETTINGS.pauseSeconds;
       items.push(

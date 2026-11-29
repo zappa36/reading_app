@@ -3,7 +3,8 @@
 import type { BenchmarkRun } from "./benchmarks";
 import { createLocalStore } from "./local-store";
 
-const store = createLocalStore<BenchmarkRun>("benchmark-runs-v1");
+// v2: one recording for the whole passage (v1 recorded the text page by page).
+const store = createLocalStore<BenchmarkRun>("benchmark-runs-v2");
 
 export const subscribeRuns = store.subscribe;
 export const getRuns = store.get;

@@ -2,7 +2,15 @@
 // The human-readable copy for the teacher is content/benchmarks/year-2.md: keep both the same.
 // Once a child has read a version, never edit it: add a new version instead.
 
-import { analyse, normalizeWord, type Analysis, type Attempt, type HardWord, type Pause } from "./compare.ts";
+import {
+  analyse,
+  normalizeWord,
+  wordCount,
+  type Analysis,
+  type Attempt,
+  type HardWord,
+  type Pause,
+} from "./compare.ts";
 import type { Language, Settings } from "./sentences.ts";
 
 export type Season = "autumn" | "winter" | "spring";
@@ -15,7 +23,8 @@ export type Benchmark = {
   season: Season;
   title: string;
   language: Language;
-  pages: { text: string; english: string }[];
+  // One passage, read in one go. Paragraphs are only line breaks for easier reading.
+  paragraphs: { text: string; english: string }[];
   questions: { question: string; english: string; options: string[]; optionsEnglish: string[]; answer: number }[];
 };
 
@@ -30,7 +39,7 @@ export const BENCHMARKS: Benchmark[] = [
     season: "autumn",
     title: "Der kleine Igel",
     language: "de",
-    pages: [
+    paragraphs: [
       {
         text: "Es ist Herbst. Die Blätter sind rot und gelb. {hero} spielt im Park.",
         english: "It is autumn. The leaves are red and yellow. {hero} is playing in the park.",
@@ -82,7 +91,7 @@ export const BENCHMARKS: Benchmark[] = [
     season: "winter",
     title: "Der Vogel im Schnee",
     language: "de",
-    pages: [
+    paragraphs: [
       {
         text: "Es ist Winter. Überall liegt weißer Schnee. {hero} baut einen großen Schneemann.",
         english: "It is winter. There is white snow everywhere. {hero} is building a big snowman.",
@@ -133,7 +142,7 @@ export const BENCHMARKS: Benchmark[] = [
     season: "spring",
     title: "Die kleine Ente",
     language: "de",
-    pages: [
+    paragraphs: [
       {
         text: "Es ist Frühling. Die Sonne ist warm. {hero} geht zum Teich.",
         english: "It is spring. The sun is warm. {hero} goes to the pond.",
@@ -197,79 +206,75 @@ export type BenchmarkRun = {
   version: string;
   heroName: string;
   note: string;
-  pages: (Attempt | null)[]; // one recording per page, null until read
+  reading: Attempt | null; // the whole passage, one recording
   answers: ({ firstTryRight: boolean; tries: number } | null)[];
   finishedAt: string | null;
 };
 
+/** The passage as one text (for Scribe and the analysis), with the hero's name filled in. */
+export function passageText(b: Benchmark, hero: string): string {
+  return b.paragraphs.map((p) => fillHero(p.text, hero)).join(" ");
+}
+
+/** Where each paragraph starts and ends in the word timeline, for drawing one row per paragraph. */
+export function paragraphRanges(b: Benchmark, hero: string): { start: number; end: number }[] {
+  let start = 0;
+  return b.paragraphs.map((p) => {
+    const end = start + wordCount(fillHero(p.text, hero));
+    const range = { start, end };
+    start = end;
+    return range;
+  });
+}
+
 export type BenchmarkSummary = {
-  pagesRead: number;
-  readingSeconds: number | null; // all pages, first to last word, without the hero's name
+  read: boolean;
+  readingSeconds: number | null; // first to last word, without the time spent on the hero's name
   words: number;
   syllables: number;
   wpm: number | null;
   syllablesPerSecond: number | null;
   pausedShare: number | null;
-  longestPause: (Pause & { page: number }) | null;
-  hardWords: (HardWord & { page: number })[];
+  longestPause: Pause | null;
+  hardWords: HardWord[];
   questionsAnswered: number;
   questionsRightFirstTry: number;
-  pages: (Analysis | null)[];
+  analysis: Analysis | null;
 };
 
-/** Combines the page recordings of one reading. The hero's name is left out of the timing. */
+/** The result of one reading check. The hero's name is left out of the timing. */
 export function summariseRun(run: BenchmarkRun, settings: Settings): BenchmarkSummary {
   const hero = normalizeWord(run.heroName);
   const isHero = (word: string) => hero !== "" && normalizeWord(word) === hero;
+  const analysis = run.reading ? analyse(run.reading, settings) : null;
+  const f = analysis?.fluency ?? null;
 
-  let reading = 0;
-  let rawReading = 0;
-  let paused = 0;
   let words = 0;
   let syllables = 0;
-  let timedPages = 0;
-  let longestPause: BenchmarkSummary["longestPause"] = null;
-  const hardWords: BenchmarkSummary["hardWords"] = [];
-
-  const pages = run.pages.map((attempt, page) => {
-    if (!attempt) return null;
-    const a = analyse(attempt, settings);
-    const f = a.fluency;
-    if (f) {
-      timedPages++;
-      let heroSeconds = 0;
-      for (const w of f.timeline) {
-        if (isHero(w.word)) {
-          if (w.start !== null && w.end !== null) heroSeconds += w.end - w.start;
-          continue;
-        }
-        words++;
-        syllables += w.syllables;
-      }
-      rawReading += f.readingSeconds;
-      reading += Math.max(0, f.readingSeconds - heroSeconds);
-      paused += f.pauses.reduce((sum, p) => sum + p.seconds, 0);
-      if (f.longestPause && (!longestPause || f.longestPause.seconds > longestPause.seconds)) {
-        longestPause = { ...f.longestPause, page };
-      }
+  let heroSeconds = 0;
+  for (const w of f?.timeline ?? []) {
+    if (isHero(w.word)) {
+      if (w.start !== null && w.end !== null) heroSeconds += w.end - w.start;
+      continue;
     }
-    for (const h of a.hardWords ?? []) if (!isHero(h.word)) hardWords.push({ ...h, page });
-    return a;
-  });
-
+    words++;
+    syllables += w.syllables;
+  }
+  const reading = f ? Math.max(0, f.readingSeconds - heroSeconds) : 0;
   const answered = run.answers.filter((x) => x !== null);
+
   return {
-    pagesRead: run.pages.filter(Boolean).length,
-    readingSeconds: timedPages > 0 ? reading : null,
+    read: run.reading !== null,
+    readingSeconds: f ? reading : null,
     words,
     syllables,
     wpm: reading > 0 ? (words / reading) * 60 : null,
     syllablesPerSecond: reading > 0 ? syllables / reading : null,
-    pausedShare: rawReading > 0 ? paused / rawReading : null,
-    longestPause,
-    hardWords,
+    pausedShare: f && f.readingSeconds > 0 ? f.pauses.reduce((sum, p) => sum + p.seconds, 0) / f.readingSeconds : null,
+    longestPause: f?.longestPause ?? null,
+    hardWords: (analysis?.hardWords ?? []).filter((h) => !isHero(h.word)),
     questionsAnswered: answered.length,
     questionsRightFirstTry: answered.filter((x) => x.firstTryRight).length,
-    pages,
+    analysis,
   };
 }

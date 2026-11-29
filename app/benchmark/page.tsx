@@ -5,13 +5,15 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import {
   BENCHMARKS,
   fillHero,
+  paragraphRanges,
+  passageText,
   seasonFor,
   summariseRun,
   type Benchmark,
   type BenchmarkRun,
 } from "@/lib/benchmarks";
 import { deleteRun, getRuns, getServerRuns, saveRun, subscribeRuns } from "@/lib/benchmark-runs";
-import { describeHardWord, keytermsFor, normalizeWord, toCsv, type Attempt } from "@/lib/compare";
+import { describeHardWord, keytermsFor, toCsv, type Attempt, type HardWord } from "@/lib/compare";
 import { startRecording, type Recording } from "@/lib/recorder";
 import { LANGUAGES, SETTINGS } from "@/lib/sentences";
 import { transcribe } from "@/lib/transcribe-client";
@@ -32,6 +34,13 @@ function benchmarkOf(run: BenchmarkRun): Benchmark | undefined {
 function label(b: Benchmark): string {
   return `${SEASON_LABEL[b.season]}: ${b.title} (year ${b.schoolYear}, v${b.version})`;
 }
+function heroOf(name: string): string {
+  return name.trim().split(/\s+/)[0] || "Luna";
+}
+/** Which paragraph (1-based) a word in the passage belongs to. */
+function paragraphOf(index: number, ranges: { start: number; end: number }[]): number {
+  return ranges.findIndex((r) => index >= r.start && index < r.end) + 1;
+}
 
 export default function ReadingCheckPage() {
   const runs = useSyncExternalStore(subscribeRuns, getRuns, getServerRuns);
@@ -48,7 +57,6 @@ export default function ReadingCheckPage() {
   const [note, setNote] = useState("");
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("idle");
   const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -68,15 +76,14 @@ export default function ReadingCheckPage() {
   const bench = run ? benchmarkOf(run) : undefined;
 
   function startRun() {
-    const hero = heroName.trim().split(/\s+/)[0] || "Luna";
     const newRun: BenchmarkRun = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       benchmarkId: chosen.id,
       version: chosen.version,
-      heroName: hero,
+      heroName: heroOf(heroName),
       note,
-      pages: chosen.pages.map(() => null),
+      reading: null,
       answers: chosen.questions.map(() => null),
       finishedAt: null,
     };
@@ -90,16 +97,10 @@ export default function ReadingCheckPage() {
     setError(null);
     setShowEnglish(false);
     setPicked(r.answers.map(() => []));
-    const firstUnread = r.pages.findIndex((p) => p === null);
-    if (firstUnread >= 0) {
-      setPageIndex(firstUnread);
-      setView("reading");
-    } else {
-      setView("questions");
-    }
+    setView(r.reading ? "questions" : "reading");
   }
 
-  async function startRecordingPage() {
+  async function startReading() {
     if (!bench) return;
     setError(null);
     setElapsed(0);
@@ -117,10 +118,10 @@ export default function ReadingCheckPage() {
       return;
     }
     setPhase("recording");
-    maxTimerRef.current = setTimeout(stopRecordingPage, SETTINGS.maxRecordingSeconds * 1000);
+    maxTimerRef.current = setTimeout(stopReading, SETTINGS.benchmarkMaxRecordingSeconds * 1000);
   }
 
-  async function stopRecordingPage() {
+  async function stopReading() {
     const rec = recordingRef.current;
     if (!rec || !run || !bench) return;
     recordingRef.current = null;
@@ -129,7 +130,7 @@ export default function ReadingCheckPage() {
     setLevel(0);
 
     const result = await rec.stop();
-    const text = fillHero(bench.pages[pageIndex].text, run.heroName);
+    const text = passageText(bench, run.heroName);
     const [scribeHints, scribePlain] = await Promise.all([
       transcribe(result.audio, keytermsFor(text), bench.language),
       transcribe(result.audio, [], bench.language),
@@ -138,7 +139,7 @@ export default function ReadingCheckPage() {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       language: bench.language,
-      sentenceIndex: pageIndex,
+      sentenceIndex: 0,
       sentence: text,
       note: "",
       recordingSeconds: result.recordingSeconds,
@@ -148,8 +149,8 @@ export default function ReadingCheckPage() {
       browser: result.browser,
     };
     const latest = getRuns().find((r) => r.id === run.id) ?? run;
-    saveRun({ ...latest, pages: latest.pages.map((p, i) => (i === pageIndex ? attempt : p)) });
-    if (!scribeHints.ok) setError(`Scribe could not check this page: ${scribeHints.error}`);
+    saveRun({ ...latest, reading: attempt });
+    if (!scribeHints.ok) setError(`Scribe could not check the reading: ${scribeHints.error}`);
     setPhase("idle");
   }
 
@@ -176,6 +177,7 @@ export default function ReadingCheckPage() {
   function leaveRun() {
     recordingRef.current?.cancel();
     recordingRef.current = null;
+    if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
     setPhase("idle");
     setActiveRunId(null);
     setView("setup");
@@ -183,29 +185,26 @@ export default function ReadingCheckPage() {
 
   function exportCsv() {
     const header = [
-      "reading", "date", "text", "version", "hero_name", "note", "finished", "pages_read",
+      "reading", "date", "text", "version", "hero_name", "note", "finished", "read",
       "reading_s_without_hero", "words", "syllables", "wpm", "syllables_per_s", "paused_pct",
       "longest_pause_s", "longest_pause_before", "possible_hard_words",
-      "questions_right_first_try", "questions_answered",
-      "page_1_timings", "page_2_timings", "page_3_timings", "page_4_timings",
+      "questions_right_first_try", "questions_answered", "word_timings_s",
     ];
     const rows = runs.map((r, i) => {
       const b = benchmarkOf(r);
       const s = summariseRun(r, SETTINGS);
-      const timings = [0, 1, 2, 3].map(
-        (p) =>
-          s.pages[p]?.fluency?.timeline
-            .map((w) => (w.start === null || w.end === null ? `${w.word} ?` : `${w.word} ${fmt(w.end - w.start)}`))
-            .join(" | ") ?? "",
-      );
+      const ranges = b ? paragraphRanges(b, r.heroName) : [];
       return [
         i + 1, new Date(r.createdAt).toLocaleString(), b ? `${SEASON_LABEL[b.season]}: ${b.title}` : r.benchmarkId,
-        r.version, r.heroName, r.note, r.finishedAt ? "yes" : "no", s.pagesRead,
+        r.version, r.heroName, r.note, r.finishedAt ? "yes" : "no", s.read ? "yes" : "no",
         fmt(s.readingSeconds), s.words, s.syllables, fmt(s.wpm, 0), fmt(s.syllablesPerSecond),
         s.pausedShare === null ? "" : Math.round(s.pausedShare * 100),
         fmt(s.longestPause?.seconds), s.longestPause?.before ?? "",
-        s.hardWords.map((h) => `p${h.page + 1} ${describeHardWord(h)}`).join(" | "),
-        s.questionsRightFirstTry, s.questionsAnswered, ...timings,
+        s.hardWords.map((h) => `paragraph ${paragraphOf(h.index, ranges)}: ${describeHardWord(h)}`).join(" | "),
+        s.questionsRightFirstTry, s.questionsAnswered,
+        s.analysis?.fluency?.timeline
+          .map((w) => (w.start === null || w.end === null ? `${w.word} ?` : `${w.word} ${fmt(w.end - w.start)}`))
+          .join(" | ") ?? "",
       ];
     });
     const blob = new Blob(["﻿" + toCsv([header, ...rows])], { type: "text/csv;charset=utf-8" });
@@ -219,31 +218,27 @@ export default function ReadingCheckPage() {
   // ---------- Child-facing views: reading and questions ----------
 
   if (view === "reading" && run && bench) {
-    const done = run.pages[pageIndex] !== null;
-    const last = pageIndex === bench.pages.length - 1;
+    const read = run.reading !== null;
     return (
       <main>
         <section className="card reader">
-          <div className="nav">
-            <span className="muted">
-              Seite {pageIndex + 1} von {bench.pages.length}
-            </span>
+          <div className="passage" lang={bench.language}>
+            {bench.paragraphs.map((p, i) => (
+              <p key={i}>{fillHero(p.text, run.heroName)}</p>
+            ))}
           </div>
-          <p className="page-text" lang={bench.language}>
-            {fillHero(bench.pages[pageIndex].text, run.heroName)}
-          </p>
-          {!done || phase !== "idle" ? (
+          {!read || phase !== "idle" ? (
             <button
               className={`record ${phase}`}
-              onClick={phase === "recording" ? stopRecordingPage : startRecordingPage}
+              onClick={phase === "recording" ? stopReading : startReading}
               disabled={phase === "checking"}
             >
               {phase === "recording" ? "■ Stop" : phase === "checking" ? "Checking…" : "● Record"}
             </button>
           ) : (
             <div className="row gap center">
-              <button className="record" onClick={() => (last ? setView("questions") : setPageIndex(pageIndex + 1))}>
-                {last ? "Fragen →" : "Weiter →"}
+              <button className="record" onClick={() => setView("questions")}>
+                Fragen →
               </button>
             </div>
           )}
@@ -253,10 +248,8 @@ export default function ReadingCheckPage() {
           <p className="muted small">{phase === "recording" ? `Recording… ${elapsed.toFixed(0)} s` : " "}</p>
           {error && <p className="error">{error}</p>}
           <div className="row gap center small">
-            {done && phase === "idle" && (
-              <button onClick={() => saveRun({ ...run, pages: run.pages.map((p, i) => (i === pageIndex ? null : p)) })}>
-                Record this page again
-              </button>
+            {read && phase === "idle" && (
+              <button onClick={() => saveRun({ ...run, reading: null })}>Record the reading again</button>
             )}
             <button onClick={leaveRun} disabled={phase === "checking"}>
               Stop the reading check
@@ -264,10 +257,9 @@ export default function ReadingCheckPage() {
           </div>
         </section>
         <ParentEnglish show={showEnglish} onToggle={() => setShowEnglish(!showEnglish)}>
-          <p>
-            <span className="muted">Page {pageIndex + 1}:</span>{" "}
-            {fillHero(bench.pages[pageIndex].english, run.heroName)}
-          </p>
+          {bench.paragraphs.map((p, i) => (
+            <p key={i}>{fillHero(p.english, run.heroName)}</p>
+          ))}
         </ParentEnglish>
       </main>
     );
@@ -347,8 +339,8 @@ export default function ReadingCheckPage() {
           </nav>
         </div>
         <p className="muted">
-          She reads a fixed benchmark text aloud, one page at a time, then answers three questions. The
-          same text each season shows whether her reading is getting more fluent.
+          She reads a fixed benchmark text aloud in one go, then answers three questions. The same text
+          each season shows whether her reading is getting more fluent.
         </p>
       </header>
 
@@ -384,11 +376,12 @@ export default function ReadingCheckPage() {
         </label>
         <details className="preview">
           <summary>Read the text in English first</summary>
-          <EnglishCopy benchmark={chosen} hero={heroName.trim().split(/\s+/)[0] || "Luna"} />
+          <EnglishCopy benchmark={chosen} hero={heroOf(heroName)} />
         </details>
         <p className="muted small">
-          While she reads, a <b>Show English for me</b> button lets you follow along. It starts hidden
-          each time: she speaks English, so seeing it could help her understand the German.
+          She reads the whole text in one recording (up to {SETTINGS.benchmarkMaxRecordingSeconds / 60}{" "}
+          minutes). While she reads, a <b>Show English for me</b> button lets you follow along. It starts
+          hidden each time: she speaks English, so seeing it could help her understand the German.
         </p>
         <p className="muted small">
           Use the same hero name every time. It&apos;s left out of the timing. The texts are draft v
@@ -421,7 +414,7 @@ export default function ReadingCheckPage() {
                   <th>#</th>
                   <th>Date</th>
                   <th>Text</th>
-                  <th>Pages</th>
+                  <th>Reading s</th>
                   <th>wpm</th>
                   <th>Syll/s</th>
                   <th>Paused</th>
@@ -443,14 +436,12 @@ export default function ReadingCheckPage() {
                         {b ? `${SEASON_LABEL[b.season]} v${r.version}` : r.benchmarkId}
                         {!r.finishedAt && <span className="muted"> · unfinished</span>}
                       </td>
-                      <td>
-                        {s.pagesRead}/{r.pages.length}
-                      </td>
+                      <td>{fmt(s.readingSeconds)}</td>
                       <td>{fmt(s.wpm, 0)}</td>
                       <td>{fmt(s.syllablesPerSecond)}</td>
                       <td>{s.pausedShare === null ? "–" : `${Math.round(s.pausedShare * 100)}%`}</td>
                       <td>{s.longestPause ? `${fmt(s.longestPause.seconds)} s` : "–"}</td>
-                      <td>{s.hardWords.length}</td>
+                      <td>{s.read ? s.hardWords.length : "–"}</td>
                       <td>
                         {s.questionsRightFirstTry}/{r.answers.length} first try
                       </td>
@@ -470,11 +461,26 @@ export default function ReadingCheckPage() {
   );
 }
 
+function HardWordReasons({ h }: { h: HardWord }) {
+  return (
+    <>
+      {[
+        h.slowSeconds !== null && `slow (${fmt(h.slowSeconds)} s)`,
+        h.pauseBeforeSeconds !== null && `pause before (${fmt(h.pauseBeforeSeconds)} s)`,
+        h.notRecognised && "not recognised by Scribe without hints",
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </>
+  );
+}
+
 function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => void }) {
   const b = benchmarkOf(run);
   const s = summariseRun(run, SETTINGS);
   if (!b) return null;
-  const hero = normalizeWord(run.heroName);
+  const ranges = paragraphRanges(b, run.heroName);
+  const f = s.analysis?.fluency ?? null;
 
   return (
     <section className="card">
@@ -499,56 +505,56 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
       </label>
 
       <h3>Whole text</h3>
-      <ul>
-        <li>
-          Pages read: <b>{s.pagesRead}</b> of {run.pages.length}
-        </li>
-        <li>
-          Reading time (first to last word of each page, without the hero&apos;s name):{" "}
-          <b>{fmt(s.readingSeconds)} s</b> → <b>{fmt(s.wpm, 0)} words per minute</b>,{" "}
-          <b>{fmt(s.syllablesPerSecond)} syllables per second</b>
-        </li>
-        <li>
-          Time spent in pauses over {SETTINGS.pauseSeconds} s:{" "}
-          <b>{s.pausedShare === null ? "–" : `${Math.round(s.pausedShare * 100)}%`}</b>
-        </li>
-        <li>
-          Longest pause:{" "}
-          {s.longestPause ? (
-            <>
-              <b>{fmt(s.longestPause.seconds)} s</b>, before “{s.longestPause.before}” (page {s.longestPause.page + 1})
-            </>
-          ) : (
-            "–"
+      {s.read ? (
+        <ul>
+          <li>
+            Reading time (first to last word, without the hero&apos;s name): <b>{fmt(s.readingSeconds)} s</b> →{" "}
+            <b>{fmt(s.wpm, 0)} words per minute</b>, <b>{fmt(s.syllablesPerSecond)} syllables per second</b>
+          </li>
+          <li>
+            Time spent in pauses over {SETTINGS.pauseSeconds} s:{" "}
+            <b>{s.pausedShare === null ? "–" : `${Math.round(s.pausedShare * 100)}%`}</b>
+          </li>
+          <li>
+            Longest pause:{" "}
+            {s.longestPause ? (
+              <>
+                <b>{fmt(s.longestPause.seconds)} s</b>, before “{s.longestPause.before}”
+              </>
+            ) : (
+              "–"
+            )}
+          </li>
+          <li>
+            Questions right on the first try: <b>{s.questionsRightFirstTry}</b> of {run.answers.length}
+            {s.questionsAnswered < run.answers.length && ` (${run.answers.length - s.questionsAnswered} not answered)`}
+          </li>
+          {run.reading && !run.reading.scribeHints.ok && (
+            <li className="error">Scribe failed: {run.reading.scribeHints.error}</li>
           )}
-        </li>
-        <li>
-          Questions right on the first try: <b>{s.questionsRightFirstTry}</b> of {run.answers.length}
-          {s.questionsAnswered < run.answers.length && ` (${run.answers.length - s.questionsAnswered} not answered)`}
-        </li>
-      </ul>
-
-      <h3>Possible hard words</h3>
-      {s.hardWords.length === 0 ? (
-        <p className="muted">{s.pagesRead === 0 ? "No pages read yet." : "None found."}</p>
-      ) : (
-        <ul className="hard-list" lang={b.language}>
-          {s.hardWords.map((h, i) => (
-            <li key={i}>
-              <b>{h.word}</b>{" "}
-              <span className="muted">
-                page {h.page + 1} ·{" "}
-                {[
-                  h.slowSeconds !== null && `slow (${fmt(h.slowSeconds)} s)`,
-                  h.pauseBeforeSeconds !== null && `pause before (${fmt(h.pauseBeforeSeconds)} s)`,
-                  h.notRecognised && "not recognised by Scribe without hints",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </li>
-          ))}
         </ul>
+      ) : (
+        <p className="muted">Not read yet.</p>
+      )}
+
+      {s.read && (
+        <>
+          <h3>Possible hard words</h3>
+          {s.hardWords.length === 0 ? (
+            <p className="muted">None found.</p>
+          ) : (
+            <ul className="hard-list" lang={b.language}>
+              {s.hardWords.map((h, i) => (
+                <li key={i}>
+                  <b>{h.word}</b>{" "}
+                  <span className="muted">
+                    paragraph {paragraphOf(h.index, ranges)} · <HardWordReasons h={h} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       <h3>Questions</h3>
@@ -576,39 +582,21 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
         })}
       </ol>
 
-      <h3>Page by page</h3>
-      <TimelineLegend />
-      <ol className="run-pages">
-        {b.pages.map((p, i) => {
-          const a = s.pages[i];
-          return (
-            <li key={i}>
-              <p lang={b.language}>{fillHero(p.text, run.heroName)}</p>
-              <p className="muted small">{fillHero(p.english, run.heroName)}</p>
-              {a?.fluency ? (
-                <>
-                  <Timeline
-                    fluency={a.fluency}
-                    hardWords={a.hardWords?.filter((h) => normalizeWord(h.word) !== hero) ?? null}
-                    lang={b.language}
-                  />
-                  <p className="muted small">
-                    {fmt(a.fluency.readingSeconds)} s · {fmt(a.fluency.wpm, 0)} words per minute
-                  </p>
-                </>
-              ) : (
-                <p className="muted small">
-                  {run.pages[i] === null
-                    ? "Not read yet."
-                    : run.pages[i]!.scribeHints.ok
-                      ? "No word timings."
-                      : `Scribe failed: ${(run.pages[i]!.scribeHints as { error: string }).error}`}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      {f && (
+        <>
+          <h3>The reading, paragraph by paragraph</h3>
+          <TimelineLegend />
+          <ol className="run-pages">
+            {b.paragraphs.map((p, i) => (
+              <li key={i}>
+                <p lang={b.language}>{fillHero(p.text, run.heroName)}</p>
+                <p className="muted small">{fillHero(p.english, run.heroName)}</p>
+                <Timeline fluency={f} hardWords={s.hardWords} lang={b.language} range={ranges[i]} />
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
 
       <div className="row gap">
         {!run.finishedAt && <button onClick={onContinue}>Continue this reading check</button>}
@@ -652,11 +640,9 @@ function ParentEnglish({
 function EnglishCopy({ benchmark: b, hero }: { benchmark: Benchmark; hero: string }) {
   return (
     <div className="english-copy" lang="en">
-      <ol>
-        {b.pages.map((p, i) => (
-          <li key={i}>{fillHero(p.english, hero)}</li>
-        ))}
-      </ol>
+      {b.paragraphs.map((p, i) => (
+        <p key={i}>{fillHero(p.english, hero)}</p>
+      ))}
       <p>
         <b>Questions</b> (✓ = right answer)
       </p>

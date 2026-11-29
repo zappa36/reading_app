@@ -197,6 +197,21 @@ button:disabled {
   justify-content: center;
 }
 
+/* Reading check: the whole benchmark text, read in one go */
+.passage {
+  text-align: left;
+  max-width: 36ch;
+  margin: 8px auto 28px;
+  font-size: clamp(1.35rem, 3.2vw, 1.9rem);
+  line-height: 1.7;
+  font-weight: 500;
+  display: grid;
+  gap: 0.6em;
+}
+.passage p {
+  margin: 0;
+}
+
 /* Reading check: setup form */
 .setup {
   display: grid;
