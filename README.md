@@ -14,6 +14,19 @@ You need [Node.js](https://nodejs.org) 22 or newer and an ElevenLabs API key.
 3. Start: `npm run dev`
 4. Open http://localhost:3000 in **Chrome** (or Edge) and allow the microphone.
 
+## Use it on a phone or tablet
+
+The app works on phones and tablets too: the text, buttons and results fit the screen, and on
+the Reading check the Record / Stop button stays at the bottom of the screen while she reads.
+
+- Open the app's **Vercel address** on the phone (Chrome on Android, Safari on iPhone) and allow
+  the microphone. Browsers only allow the microphone on a secure (https) address, so the
+  `npm run dev` version on your PC can't be used from a phone.
+- Results are kept in each browser separately: reading checks done on the phone are listed on the
+  phone, not on the PC. Use **Export CSV** to keep them together.
+- iPhones record in a different audio format (mp4) from Chrome (webm); the app handles both,
+  but it has only been tested in Chrome so far.
+
 ## What the page does
 
 For each sentence she reads aloud, the same recording goes to:

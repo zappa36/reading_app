@@ -227,26 +227,27 @@ export default function ReadingCheckPage() {
               <p key={i}>{fillHero(p.text, run.heroName)}</p>
             ))}
           </div>
-          {!read || phase !== "idle" ? (
-            <button
-              className={`record ${phase}`}
-              onClick={phase === "recording" ? stopReading : startReading}
-              disabled={phase === "checking"}
-            >
-              {phase === "recording" ? "■ Stop" : phase === "checking" ? "Checking…" : "● Record"}
-            </button>
-          ) : (
-            <div className="row gap center">
+          {/* On phones these controls stay at the bottom of the screen while she reads. */}
+          <div className="reading-controls">
+            {!read || phase !== "idle" ? (
+              <button
+                className={`record ${phase}`}
+                onClick={phase === "recording" ? stopReading : startReading}
+                disabled={phase === "checking"}
+              >
+                {phase === "recording" ? "■ Stop" : phase === "checking" ? "Checking…" : "● Record"}
+              </button>
+            ) : (
               <button className="record" onClick={() => setView("questions")}>
                 Fragen →
               </button>
+            )}
+            <div className="meter" aria-hidden>
+              <div style={{ width: `${phase === "recording" ? level * 100 : 0}%` }} />
             </div>
-          )}
-          <div className="meter" aria-hidden>
-            <div style={{ width: `${phase === "recording" ? level * 100 : 0}%` }} />
+            <p className="muted small">{phase === "recording" ? `Recording… ${elapsed.toFixed(0)} s` : " "}</p>
+            {error && <p className="error">{error}</p>}
           </div>
-          <p className="muted small">{phase === "recording" ? `Recording… ${elapsed.toFixed(0)} s` : " "}</p>
-          {error && <p className="error">{error}</p>}
           <div className="row gap center small">
             {read && phase === "idle" && (
               <button onClick={() => saveRun({ ...run, reading: null })}>Record the reading again</button>

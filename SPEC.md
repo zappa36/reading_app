@@ -214,7 +214,7 @@ A Next.js app on Vercel, with Supabase for login and progress. Every AI call goe
 
 Components:
 
-- **Browser on the PC:** profile picker, reading screen (story, help, questions), dressing room, parent view (behind a PIN).
+- **Browser on the PC, tablet or phone** (the layout adapts to small screens): profile picker, reading screen (story, help, questions), dressing room, parent view (behind a PIN).
 - **Vercel server routes:**
   - Story route: asks the Claude API for a story.
   - Listen route: sends each page recording to ElevenLabs Scribe twice (with and without the page's words as hints) to check she finished, time every word and find hard words.

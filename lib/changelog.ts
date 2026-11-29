@@ -10,6 +10,17 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-29T09:01:00Z",
+    title: "Works on phones and tablets",
+    details: [
+      "All pages fit a phone screen: nothing scrolls sideways, and buttons, links and fields are big enough to tap with a finger.",
+      "Reading check: while she reads, the Record / Stop button stays at the bottom of the screen, so she never has to scroll to stop.",
+      "Word timelines wrap onto several lines on a phone, on a fixed time scale, so a slow word is still visibly longer.",
+      "Speech test: the comparison shows each service's score with the words underneath, at full width.",
+      "Use the Vercel address on the phone: the microphone only works on a secure (https) address.",
+    ],
+  },
+  {
     time: "2026-11-29T08:25:48Z",
     title: "Reading check: the whole text in one go",
     details: [

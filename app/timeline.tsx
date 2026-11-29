@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { describeHardWord, type Fluency, type HardWord } from "@/lib/compare";
 import { SETTINGS } from "@/lib/sentences";
 
@@ -30,7 +30,7 @@ export function Timeline({
         <div
           key={`g${i}`}
           className={`gap${long ? " long" : ""}`}
-          style={{ flexGrow: w.gapBefore }}
+          style={{ "--s": w.gapBefore } as CSSProperties}
           title={`pause ${fmt(w.gapBefore)} s`}
         >
           {long && <span>{fmt(w.gapBefore)} s</span>}
@@ -51,7 +51,8 @@ export function Timeline({
       <div
         key={`w${i}`}
         className={`blk${hard ? " hard" : ""}${found ? "" : " missing"}`}
-        style={{ flexGrow: seconds }}
+        // --s = seconds: how much the block stretches (wide screens), or its width (phones).
+        style={{ "--s": seconds } as CSSProperties}
         title={
           (found ? `${w.word}: ${fmt(seconds)} s, ${w.syllables} syllable(s)` : `${w.word}: not found`) +
           (hard ? ` — possible hard word: ${describeHardWord(hard)}` : "")
