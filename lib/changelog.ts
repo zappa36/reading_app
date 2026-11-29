@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-29T10:14:37Z",
+    title: "Speech test: a short story about Mia the unicorn",
+    details: [
+      "The speech test text is now a little story instead of four separate sentences: Mia the unicorn helps her friend Hoppel the bunny get his ball out of the stream.",
+      "Six simple sentences (54 words) in three short paragraphs, in German and in English.",
+      "It's a different story from the Reading check texts, so those stay new for her.",
+      "The unicorn is called Mia because it has only one spelling: with \u201cLilli\u201d, Scribe sometimes wrote \u201cLilly\u201d and marked the name as a hard word.",
+    ],
+  },
+  {
     time: "2026-11-29T10:00:36Z",
     title: "Speech test: one text instead of four sentences",
     details: [

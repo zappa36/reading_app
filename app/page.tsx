@@ -190,7 +190,9 @@ export default function SpeechTestPage() {
         </div>
 
         <div className="passage" lang={language}>
-          <p>{text}</p>
+          {text.split("\n\n").map((paragraph, i) => (
+            <p key={i}>{paragraph}</p>
+          ))}
         </div>
 
         {/* On phones these controls stay at the bottom of the screen while reading. */}

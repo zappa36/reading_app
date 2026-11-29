@@ -29,7 +29,8 @@ the Reading check the Record / Stop button stays at the bottom of the screen whi
 
 ## What the page does
 
-She reads a short text (four sentences) aloud in one go, and the same recording goes to:
+She reads a short story (Mia the little unicorn, six sentences) aloud in one go, and the same
+recording goes to:
 
 - **Scribe with hints**: ElevenLabs Scribe (`scribe_v3`), in the page's language,
   with Italian as a second language and the text's words as key terms.

@@ -2,24 +2,30 @@
 
 export type Language = "de" | "en";
 
-// The speech test text: read in one go, as one recording.
+// The speech test story: read in one go, as one recording. A blank line (\n\n)
+// starts a new paragraph on screen. Keep it different from the benchmark texts
+// (lib/benchmarks.ts), which she must not see before a reading check.
 export const LANGUAGES: Record<Language, { label: string; browserLang: string; text: string }> = {
   de: {
     label: "Deutsch",
     browserLang: "de-DE",
     text:
-      "Der Hund spielt im Garten. Oma backt einen großen Kuchen. " +
-      "Die kleine Katze schläft auf dem warmen Sofa. " +
-      "Nach der Schule geht Lena mit ihrem Bruder in den Park.",
+      "Mia ist ein kleines Einhorn. Sie hat eine rosa Mähne und ein goldenes Horn.\n\n" +
+      "Am Morgen sucht Mia ihren Freund, den Hasen Hoppel. " +
+      "Er sitzt traurig unter einem Baum, weil sein Ball im Bach liegt.\n\n" +
+      "Mia holt den Ball mit ihrem Horn aus dem Wasser. " +
+      "Hoppel lacht, und die beiden spielen bis zum Abend.",
   },
   // English, so a parent who doesn't read German can try the page too.
   en: {
     label: "English",
     browserLang: "en-US",
     text:
-      "The dog is playing in the garden. Grandma is baking a big cake. " +
-      "The little cat is sleeping on the warm sofa. " +
-      "After school, Lena goes to the park with her brother.",
+      "Mia is a little unicorn. She has a pink mane and a golden horn.\n\n" +
+      "In the morning, Mia looks for her friend, Hoppel the bunny. " +
+      "He is sitting sadly under a tree, because his ball is in the stream.\n\n" +
+      "Mia gets the ball out of the water with her horn. " +
+      "Hoppel laughs, and the two of them play until evening.",
   },
 };
 
