@@ -103,9 +103,12 @@ test("summariseVoice scores the overall questions and keeps word meanings", () =
 });
 
 test("readingProfile combines reading flow and understanding", () => {
-  assert.equal(readingWasSmooth(54, 2, 0.1, SETTINGS), true);
-  assert.equal(readingWasSmooth(54, 6, 0.1, SETTINGS), false); // 11 hard words per 100
-  assert.equal(readingWasSmooth(54, 1, 0.3, SETTINGS), false); // 30% of the time in pauses
+  const slow = (i: number) => hard(i, "Wort", { slowSeconds: 1 });
+  const unclear = (i: number) => hard(i, "der", { notRecognised: true });
+  assert.equal(readingWasSmooth(54, [slow(1), slow(2)], 0.1, SETTINGS), true);
+  assert.equal(readingWasSmooth(54, [1, 2, 3, 4, 5, 6].map(slow), 0.1, SETTINGS), false); // 11 slow words per 100
+  assert.equal(readingWasSmooth(54, [1, 2, 3, 4, 5, 6].map(unclear), 0.1, SETTINGS), true); // only unclear to Scribe
+  assert.equal(readingWasSmooth(54, [slow(1)], 0.3, SETTINGS), false); // 30% of the time in pauses
   assert.match(readingProfile(true, "not_yet")!, /Read fluently but didn't understand/);
   assert.equal(readingProfile(false, "understood"), "Found the reading hard but understood the story.");
   assert.equal(readingProfile(true, null), null);

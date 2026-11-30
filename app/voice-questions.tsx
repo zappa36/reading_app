@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SETTINGS, type Language } from "@/lib/sentences";
 import { normalizeWord } from "@/lib/compare";
+import { PRACTICE_GROUPS, type PracticeGroup, type Review } from "@/lib/review";
 import {
   addAnswer,
   agentFirstMessage,
@@ -362,4 +363,75 @@ export function meaningOf(voice: VoiceResult | undefined, word: string): string 
   if (!voice) return null;
   const r = summariseVoice(voice, SETTINGS).wordMeaning.get(normalizeWord(word));
   return r ? `meaning: ${RESULT_LABEL[r]}` : null;
+}
+
+const GROUP_LABEL: Record<PracticeGroup, string> = {
+  meaning: "Didn't know the meaning",
+  sentence: "In sentences that weren't understood",
+  reading: "Understood, but reading it was hard",
+  not_asked: "Not asked about",
+};
+
+/** The hard words revised with the answers, areas to improve and what went well. */
+export function WorkOn({ review, lang }: { review: Review; lang: Language }) {
+  return (
+    <div className="work-on">
+      <h4>Words to practise</h4>
+      {review.words.length === 0 ? (
+        <p className="muted">None this time.</p>
+      ) : (
+        PRACTICE_GROUPS.map((g) => {
+          const words = review.words.filter((w) => w.group === g);
+          if (words.length === 0) return null;
+          return (
+            <div key={g} className="practice-group">
+              <p className="tag">{GROUP_LABEL[g]}</p>
+              <ul className="hard-list">
+                {words.map((w) => (
+                  <li key={w.word}>
+                    <b lang={lang}>{w.word}</b> <span className="muted">{w.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })
+      )}
+      {review.leftOut.length > 0 && (
+        <p className="muted small">
+          Left out: <span lang={lang}>{review.leftOut.join(", ")}</span>. Small words like these were only flagged
+          because of a stop or the speech recognition; when they matter, their sentence is listed below.
+        </p>
+      )}
+
+      <h4>Areas to improve</h4>
+      {review.areas.length === 0 ? (
+        <p className="muted">Nothing stood out this time.</p>
+      ) : (
+        <ul className="areas">
+          {review.areas.map((a) => (
+            <li key={a.title}>
+              <b>{a.title}</b>
+              <ul>
+                {a.details.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {review.strengths.length > 0 && (
+        <>
+          <h4>What went well</h4>
+          <ul className="strengths">
+            {review.strengths.map((s, i) => (
+              <li key={i}>{s}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
 }

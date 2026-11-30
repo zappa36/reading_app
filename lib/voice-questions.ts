@@ -51,7 +51,8 @@ const GRAMMAR_WORDS = new Set(
   ).split(" "),
 );
 
-function isAskableWord(word: string): boolean {
+/** A word worth asking the meaning of: not a name filter, just long enough and not a grammar word. */
+export function isAskableWord(word: string): boolean {
   const w = normalizeWord(word);
   return w.length >= 4 && !GRAMMAR_WORDS.has(w);
 }
@@ -242,14 +243,19 @@ export function midSentencePausedShare(
   return f.readingSeconds > 0 ? paused / f.readingSeconds : 0;
 }
 
-/** Whether the reading flowed: few hard words and little time in long pauses inside sentences. */
+/**
+ * Whether the reading flowed: few slow words or stops before a word, and little
+ * time in long pauses inside sentences. Words flagged only because Scribe
+ * without hints didn't recognise them say nothing about the flow.
+ */
 export function readingWasSmooth(
   words: number,
-  hardWords: number,
+  hardWords: HardWord[],
   pausedShare: number | null,
   settings: Settings,
 ): boolean {
-  const per100 = words > 0 ? (hardWords / words) * 100 : 0;
+  const timing = hardWords.filter((h) => h.slowSeconds !== null || h.pauseBeforeSeconds !== null).length;
+  const per100 = words > 0 ? (timing / words) * 100 : 0;
   return per100 <= settings.smoothHardWordsPer100 && (pausedShare ?? 0) <= settings.smoothPausedShare;
 }
 

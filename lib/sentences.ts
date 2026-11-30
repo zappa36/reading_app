@@ -72,9 +72,10 @@ export const SETTINGS = {
   // Spoken questions: "understood" when at least this share of the overall
   // questions is right (partly right counts half).
   understoodShare: 0.75,
-  // The reading counts as smooth with at most this many hard words per 100
-  // words and at most this share of the reading time in long pauses inside
-  // sentences (pauses after a full stop are normal and not counted).
+  // The reading counts as smooth with at most this many slow words or stops
+  // before a word per 100 words, and at most this share of the reading time
+  // in long pauses inside sentences (pauses after a full stop are normal and
+  // not counted).
   smoothHardWordsPer100: 5,
   smoothPausedShare: 0.15,
   // Gaps between words longer than this count as pauses.

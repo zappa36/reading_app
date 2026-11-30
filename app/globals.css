@@ -659,6 +659,29 @@ td {
   letter-spacing: 0.03em;
   color: var(--muted);
 }
+.work-on h4 {
+  margin: 14px 0 4px;
+  font-size: 0.95rem;
+}
+.work-on h4:first-child {
+  margin-top: 4px;
+}
+.practice-group .tag {
+  margin: 8px 0 2px;
+}
+.practice-group .hard-list {
+  margin-top: 0;
+}
+.work-on .areas,
+.work-on .strengths {
+  margin-top: 4px;
+}
+.areas > li {
+  margin-bottom: 6px;
+}
+.areas ul {
+  margin: 2px 0 0;
+}
 button.link {
   border: none;
   background: none;

@@ -28,7 +28,8 @@ import {
   type VoiceResult,
 } from "@/lib/voice-questions";
 import { Timeline, TimelineLegend } from "../timeline";
-import { meaningOf, VoiceQuestions, VoiceResults } from "../voice-questions";
+import { describeReview, reviewAfterQuestions } from "@/lib/review";
+import { meaningOf, VoiceQuestions, VoiceResults, WorkOn } from "../voice-questions";
 
 type Phase = "idle" | "recording" | "checking";
 type View = "setup" | "reading" | "questions" | "done";
@@ -52,10 +53,24 @@ function heroOf(name: string): string {
 function understandingOf(run: BenchmarkRun, b: Benchmark | undefined) {
   const s = summariseRun(run, SETTINGS);
   const f = s.read ? (s.analysis?.fluency ?? null) : null;
-  const smooth = f ? readingWasSmooth(s.words, s.hardWords.length, midSentencePausedShare(f, SETTINGS), SETTINGS) : null;
+  const smooth = f ? readingWasSmooth(s.words, s.hardWords, midSentencePausedShare(f, SETTINGS), SETTINGS) : null;
   const voice = run.voice ? summariseVoice(run.voice, SETTINGS, b?.spokenQuestions.length) : null;
   const profile = voice && smooth !== null ? readingProfile(smooth, voice.understanding) : null;
-  return { s, smooth, voice, profile };
+  // After the questions: the hard words revised with the answers, and what to work on.
+  const review =
+    run.voice && b
+      ? reviewAfterQuestions({
+          text: passageText(b, run.heroName),
+          hardWords: s.hardWords,
+          names: [run.heroName],
+          voice: run.voice,
+          timeline: f?.timeline ?? null,
+          readingSeconds: f?.readingSeconds ?? null,
+          smooth,
+          settings: SETTINGS,
+        })
+      : null;
+  return { s, smooth, voice, profile, review };
 }
 const UNDERSTOOD_SHORT = { understood: "yes", partly: "partly", not_yet: "not yet" } as const;
 
@@ -231,11 +246,12 @@ export default function ReadingCheckPage() {
       "reading_s_without_hero", "words", "syllables", "wpm", "syllables_per_s", "paused_pct",
       "longest_pause_s", "longest_pause_before", "possible_hard_words",
       "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
+      "words_to_practise", "areas_to_improve",
       "click_questions_right_first_try", "click_questions_answered", "word_timings_s",
     ];
     const rows = shown.map((r) => {
       const b = benchmarkOf(r);
-      const { s, voice, profile } = understandingOf(r, b);
+      const { s, voice, profile, review } = understandingOf(r, b);
       const ranges = b ? paragraphRanges(b, r.heroName) : [];
       return [
         runs.indexOf(r) + 1, new Date(r.createdAt).toLocaleString(), r.reader ?? "",
@@ -249,6 +265,7 @@ export default function ReadingCheckPage() {
         voice?.overallScore == null ? "" : Math.round(voice.overallScore * 100),
         voice?.spotScore == null ? "" : Math.round(voice.spotScore * 100),
         profile ?? "", r.voice ? describeVoiceAnswers(r.voice) : "",
+        review ? describeReview(review).words : "", review ? describeReview(review).areas : "",
         s.questionsAnswered ? s.questionsRightFirstTry : "", s.questionsAnswered || "",
         s.analysis?.fluency?.timeline
           .map((w) => (w.start === null || w.end === null ? `${w.word} ?` : `${w.word} ${fmt(w.end - w.start)}`))
@@ -605,7 +622,7 @@ function HardWordReasons({ h }: { h: HardWord }) {
 
 function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => void }) {
   const b = benchmarkOf(run);
-  const { s, smooth } = understandingOf(run, b);
+  const { s, smooth, review } = understandingOf(run, b);
   if (!b) return null;
   const ranges = paragraphRanges(b, run.heroName);
   const f = s.analysis?.fluency ?? null;
@@ -659,7 +676,7 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
               The reading <b>{smooth ? "flowed" : "didn't flow yet"}</b>
               <span className="muted small">
                 {" "}
-                (flows = at most {SETTINGS.smoothHardWordsPer100} hard words per 100 words and at most{" "}
+                (flows = at most {SETTINGS.smoothHardWordsPer100} slow words or stops before a word per 100 words, and at most{" "}
                 {Math.round(SETTINGS.smoothPausedShare * 100)}% of the time in pauses inside sentences)
               </span>
             </li>
@@ -703,6 +720,14 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
         />
       ) : (
         <p className="muted">Not asked{s.questionsAnswered ? " (the click questions were used)" : ""}.</p>
+      )}
+
+      {review && (
+        <>
+          <h3>What to work on</h3>
+          <p className="muted small">The hard words from the reading, revised with the answers to the questions.</p>
+          <WorkOn review={review} lang={b.language} />
+        </>
       )}
 
       {s.questionsAnswered > 0 && (

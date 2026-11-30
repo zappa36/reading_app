@@ -10,6 +10,18 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-30T13:04:00Z",
+    title: "After the questions: what to work on",
+    details: [
+      "After the voice questions, a new \u201cWhat to work on\u201d section revises the possible hard words with the answers.",
+      "Words to practise, most important first: words whose meaning wasn't known, then words from sentences that weren't understood, then words that were understood but hard to read, then words the buddy didn't ask about.",
+      "Small words like \u201ca\u201d, \u201cthe\u201d or \u201cer\u201d are left out of that list: they were only flagged by a stop or the speech recognition. When they matter, their sentence is listed instead.",
+      "Areas to improve: the story questions that weren't answered right (with the buddy's reason), sentences to read again together, words to explain, and the reading flow with the longest stops. Plus what went well.",
+      "It updates when you change a result, and the CSV has two new columns: words to practise and areas to improve.",
+      "\u201cThe reading flowed\u201d now only counts slow words and stops before a word, not words the speech recognition wasn't sure about.",
+    ],
+  },
+  {
     time: "2026-11-29T20:09:12Z",
     title: "Questions by voice: does she understand what she reads?",
     details: [

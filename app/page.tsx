@@ -23,7 +23,8 @@ import {
   summariseVoice,
 } from "@/lib/voice-questions";
 import { Timeline, TimelineLegend } from "./timeline";
-import { meaningOf, VoiceQuestions, VoiceResults } from "./voice-questions";
+import { describeReview, reviewAfterQuestions } from "@/lib/review";
+import { meaningOf, VoiceQuestions, VoiceResults, WorkOn } from "./voice-questions";
 import {
   addAttempt,
   clearAttempts,
@@ -50,11 +51,26 @@ function yesNo(b: boolean | null): string {
 function understandingOf(a: Attempt, r: ReturnType<typeof analyse>) {
   const f = r.fluency;
   const smooth = f
-    ? readingWasSmooth(f.timeline.length, r.hardWords?.length ?? 0, midSentencePausedShare(f, SETTINGS), SETTINGS)
+    ? readingWasSmooth(f.timeline.length, r.hardWords ?? [], midSentencePausedShare(f, SETTINGS), SETTINGS)
     : null;
   const voice = a.voice ? summariseVoice(a.voice, SETTINGS, LANGUAGES[a.language].questions.length) : null;
   const profile = voice && smooth !== null ? readingProfile(smooth, voice.understanding) : null;
-  return { smooth, voice, profile };
+  const story = LANGUAGES[a.language];
+  // After the questions: the hard words revised with the answers, and what to work on.
+  const review =
+    a.voice && a.sentence === story.text
+      ? reviewAfterQuestions({
+          text: a.sentence,
+          hardWords: r.hardWords ?? [],
+          names: story.names,
+          voice: a.voice,
+          timeline: f?.timeline ?? null,
+          readingSeconds: f?.readingSeconds ?? null,
+          smooth,
+          settings: SETTINGS,
+        })
+      : null;
+  return { smooth, voice, profile, review };
 }
 const UNDERSTOOD_SHORT = { understood: "yes", partly: "partly", not_yet: "not yet" } as const;
 
@@ -135,6 +151,7 @@ export default function SpeechTestPage() {
     const header = [
       "attempt", "time", "reader", "language", "text", "note", "recording_s",
       "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
+      "words_to_practise", "areas_to_improve",
       "heard_scribe_hints_pct", "heard_scribe_plain_pct", "heard_browser_pct",
       "reading_s", "wpm", "syllables_per_s", "paused_pct", "longest_pause_s", "longest_pause_before",
       "pauses_over_1s", "word_timings_s", "possible_hard_words",
@@ -152,6 +169,7 @@ export default function SpeechTestPage() {
         u.voice?.overallScore == null ? "" : Math.round(u.voice.overallScore * 100),
         u.voice?.spotScore == null ? "" : Math.round(u.voice.spotScore * 100),
         u.profile ?? "", a.voice ? describeVoiceAnswers(a.voice) : "",
+        u.review ? describeReview(u.review).words : "", u.review ? describeReview(u.review).areas : "",
         r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
         fmt(f?.readingSeconds), fmt(f?.wpm, 0), fmt(f?.syllablesPerSecond),
         f ? Math.round(f.pausedShare * 100) : "", fmt(f?.longestPause?.seconds), f?.longestPause?.before ?? "",
@@ -444,6 +462,14 @@ function AttemptDetails({
         />
       )}
 
+      {u.review && (
+        <>
+          <h3>What to work on</h3>
+          <p className="muted small">The hard words from the reading, revised with the answers to the questions.</p>
+          <WorkOn review={u.review} lang={a.language} />
+        </>
+      )}
+
       <h3>Fluency</h3>
       {f ? (
         <>
@@ -478,7 +504,7 @@ function AttemptDetails({
                 The reading <b>{u.smooth ? "flowed" : "didn't flow yet"}</b>
                 <span className="muted small">
                   {" "}
-                  (flows = at most {SETTINGS.smoothHardWordsPer100} hard words per 100 words and at most{" "}
+                  (flows = at most {SETTINGS.smoothHardWordsPer100} slow words or stops before a word per 100 words, and at most{" "}
                   {Math.round(SETTINGS.smoothPausedShare * 100)}% of the time in pauses inside sentences)
                 </span>
               </li>
@@ -519,7 +545,8 @@ function AttemptDetails({
       )}
       <p className="muted small">
         Slow words and words the reader stopped before, plus words Scribe without hints didn&apos;t
-        recognise (a minor clue). The voice buddy asks about up to three of these places.
+        recognise (a minor clue). The voice buddy asks about up to three of these places
+        {u.review ? "; the list revised with the answers is under What to work on." : "."}
       </p>
 
       <h3>Finished reading?</h3>

@@ -76,6 +76,13 @@ answer was right. You see each question and answer with an English translation, 
 result, and get one line combining reading and understanding, for example *"Read fluently but
 didn't understand the story"*. It takes about two minutes; a quiet room helps.
 
+After the questions, **What to work on** revises the possible hard words with the answers:
+words whose meaning wasn't known come first, then words from sentences that weren't understood,
+then words that were understood but hard to read. Small words that only tripped the speech
+recognition are left out. Below that are the **areas to improve** (the story questions that
+weren't answered right, sentences to read again together, words to explain, reading flow) and
+**what went well**. It updates when you change a result.
+
 - The conversation runs between the browser and ElevenLabs. The app's server only hands out a
   short-lived signed link (`/api/agent-session`), so the agent can't be used by anyone else.
 - The agent records no audio, and ElevenLabs deletes the written conversation after 30 days.
