@@ -340,6 +340,15 @@ const RESULT_CHIP: Record<VoiceAnswerResult, { label: string; icon: ReactNode }>
   not_yet: { label: "Not yet", icon: <NotYetIcon size={14} /> },
 };
 
+export function ResultChip({ result }: { result: VoiceAnswerResult }) {
+  return (
+    <span className={`chip ${result}`}>
+      {RESULT_CHIP[result].icon}
+      {RESULT_CHIP[result].label}
+    </span>
+  );
+}
+
 /** Each spoken answer with the buddy's result, which the parent can change. */
 export function VoiceAnswers({
   voice,
@@ -371,10 +380,7 @@ export function VoiceAnswers({
             <div className="answer-head">
               <span className="answer-tags">
                 <span className="tag">{KIND_LABEL[a.kind]}</span>
-                <span className={`chip ${a.result}`}>
-                  {RESULT_CHIP[a.result].icon}
-                  {RESULT_CHIP[a.result].label}
-                </span>
+                <ResultChip result={a.result} />
               </span>
               <label className="small muted change">
                 Change

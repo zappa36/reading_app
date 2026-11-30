@@ -750,6 +750,63 @@ details > summary {
   flex-direction: column;
   gap: 4px;
 }
+button.tile {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  align-items: flex-start;
+  justify-content: flex-start;
+  border-radius: 16px;
+  padding: 16px 18px;
+  min-height: 0;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+button.tile:hover:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+button.tile[aria-expanded="true"] {
+  border: 2px solid var(--accent);
+  padding: 15px 17px;
+}
+.tile-action {
+  margin-top: 4px;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.tile-action::after {
+  content: " ›";
+}
+.hard-places .row {
+  margin-bottom: 4px;
+}
+.hard-places h3 {
+  margin: 0;
+}
+.places {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  gap: 10px;
+}
+.places > li {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.places p {
+  margin: 4px 0;
+}
+.place-text {
+  font-size: 1.15rem;
+}
+.chip.none {
+  background: var(--soft);
+  color: var(--muted-strong);
+}
 .tile-label {
   font-size: 0.93rem;
   color: var(--muted);

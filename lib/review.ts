@@ -4,7 +4,7 @@
 
 import { normalizeWord, sentenceRanges, splitSentences, type HardWord, type TimelineWord } from "./compare.ts";
 import type { Settings } from "./sentences.ts";
-import { isAskableWord, midSentencePausedShare, type VoiceAnswer, type VoiceResult } from "./voice-questions.ts";
+import { isAskableWord, midSentencePausedShare, type HardSpot, type VoiceAnswer, type VoiceResult } from "./voice-questions.ts";
 
 /** Why a word is on the practice list, most important first. */
 export type PracticeGroup = "meaning" | "sentence" | "reading" | "not_asked";
@@ -176,4 +176,35 @@ export function describeReview(r: Review): { words: string; areas: string } {
     words: r.words.map((w) => `${w.word} (${GROUP_SHORT[w.group]}: ${w.detail})`).join(" | "),
     areas: r.areas.map((a) => `${a.title}: ${a.details.join(" ")}`).join(" | "),
   };
+}
+
+export type HardPlaceResult = { spot: HardSpot; answer: VoiceAnswer | null };
+
+/**
+ * Each hard place the buddy planned to ask about, with the answer about it (or
+ * null if it wasn't asked). Answers about places the agent chose itself come last.
+ */
+export function hardPlaceResults(text: string, voice: VoiceResult): HardPlaceResult[] {
+  const sentences = splitSentences(text);
+  const bySentence = answersBySentence(sentences, voice);
+  const plainSentences = sentences.map(plain);
+  const used = new Set<VoiceAnswer>();
+  const results: HardPlaceResult[] = voice.hardSpots.map((spot) => {
+    let answer: VoiceAnswer | undefined;
+    if (spot.kind === "word") {
+      const w = normalizeWord(spot.word);
+      answer = [...voice.answers].reverse().find((a) => a.kind === "word" && normalizeWord(a.target) === w);
+    } else {
+      answer = bySentence.get(plainSentences.indexOf(plain(spot.sentence)));
+    }
+    if (answer) used.add(answer);
+    return { spot, answer: answer ?? null };
+  });
+  for (const a of voice.answers) {
+    if (a.kind === "overall" || used.has(a)) continue;
+    const spot: HardSpot =
+      a.kind === "word" ? { kind: "word", word: a.target, sentence: "", why: "" } : { kind: "sentence", sentence: a.target, why: "" };
+    results.push({ spot, answer: a });
+  }
+  return results;
 }

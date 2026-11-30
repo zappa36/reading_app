@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { HardWord, TimelineWord } from "./compare.ts";
 import { LANGUAGES, SETTINGS } from "./sentences.ts";
-import { reviewAfterQuestions } from "./review.ts";
+import { hardPlaceResults, reviewAfterQuestions } from "./review.ts";
 import type { VoiceAnswer, VoiceResult } from "./voice-questions.ts";
 
 const story = LANGUAGES.en.text;
@@ -178,4 +178,28 @@ test("reading flow: long stops inside sentences and slow words, not stops after 
       ],
     },
   ]);
+});
+
+test("hardPlaceResults pairs each planned hard place with its answer", () => {
+  const de = LANGUAGES.de.text;
+  const v: VoiceResult = {
+    ...voice,
+    language: "de",
+    hardSpots: [
+      { kind: "word", word: "Mähne", sentence: "Sie hat eine rosa Mähne und ein goldenes Horn.", why: "a stop before it" },
+      { kind: "word", word: "Freund", sentence: "", why: "a stop before it" },
+      { kind: "sentence", sentence: "Er sitzt traurig unter einem Baum, weil sein Ball im Bach liegt.", why: "" },
+    ],
+    answers: [
+      answer("overall", "Warum ist Hoppel traurig?", "right"),
+      answer("word", "Mähne", "right"),
+      answer("sentence", "Wo der Hase sitzt", "partly"),
+      answer("word", "Horn", "not_yet"),
+    ],
+  };
+  const r = hardPlaceResults(de, v);
+  assert.deepEqual(
+    r.map((x) => `${x.spot.kind === "word" ? x.spot.word : x.spot.sentence.slice(0, 9)}: ${x.answer?.result ?? "not asked"}`),
+    ["Mähne: right", "Freund: not asked", "Er sitzt : partly", "Horn: not_yet"],
+  );
 });

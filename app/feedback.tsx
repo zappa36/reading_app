@@ -4,12 +4,12 @@
 // check: a one-line summary, then tabs (Overview, What to work on, Answers,
 // Reading).
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Language } from "@/lib/sentences";
-import type { Review } from "@/lib/review";
+import type { HardPlaceResult, Review } from "@/lib/review";
 import type { VoiceSummary } from "@/lib/voice-questions";
 import { Buddy, FeedbackTabs, Tiles, type TabDef, type Tile } from "./ui";
-import { WentWell, WordsAndAreas } from "./voice-questions";
+import { ResultChip, WentWell, WordsAndAreas } from "./voice-questions";
 
 const UNDERSTOOD_NOTE = {
   understood: "Understood",
@@ -31,19 +31,21 @@ export function resultTiles(o: {
   const questions = (n: number) => `${n} ${n === 1 ? "question" : "questions"}`;
   const story: Tile = v?.understanding
     ? {
+        id: "story",
         label: "Whole story",
         value: `${Math.round((v.overallScore ?? 0) * 100)}%`,
         status: v.understanding === "understood" ? "good" : v.understanding === "partly" ? "warn" : "bad",
         note: `${UNDERSTOOD_NOTE[v.understanding]} · ${questions(v.overallAnswered)}`,
       }
-    : { label: "Whole story", value: "–", status: "none", note: "Not asked yet" };
+    : { id: "story", label: "Whole story", value: "–", status: "none", note: "Not asked yet" };
   const spots: Tile = !v
-    ? { label: "Hard places", value: "–", status: "none", note: "Not asked yet" }
+    ? { id: "spots", label: "Hard places", value: "–", status: "none", note: "Not asked yet" }
     : v.spotsAnswered === 0
       ? o.hardSpotsPlanned === 0
-        ? { label: "Hard places", value: "None", status: "good", note: "No hard places found" }
-        : { label: "Hard places", value: "–", status: "none", note: "Not answered" }
+        ? { id: "spots", label: "Hard places", value: "None", status: "good", note: "No hard places found" }
+        : { id: "spots", label: "Hard places", value: "–", status: "none", note: "Not answered" }
       : {
+          id: "spots",
           label: "Hard places",
           value: `${v.spotsRight} of ${v.spotsAnswered}`,
           status: v.spotScore === 1 ? "good" : (v.spotScore ?? 0) === 0 ? "bad" : "warn",
@@ -52,8 +54,9 @@ export function resultTiles(o: {
   const sps = o.syllablesPerSecond === null ? "" : ` · ${o.syllablesPerSecond.toFixed(1)} syllables/s`;
   const speed: Tile =
     o.wpm === null
-      ? { label: "Reading speed", value: "–", status: "none", note: "No word timings" }
+      ? { id: "speed", label: "Reading speed", value: "–", status: "none", note: "No word timings" }
       : {
+          id: "speed",
           label: "Reading speed",
           value: `${Math.round(o.wpm)} wpm`,
           status: o.smooth ? "good" : "warn",
@@ -62,9 +65,79 @@ export function resultTiles(o: {
   const heard = o.heardPercent === null ? "" : `${o.heardPercent}% of the words heard`;
   const finished: Tile =
     o.finished === null
-      ? { label: "Finished reading", value: "–", status: "none", note: "Not read yet" }
-      : { label: "Finished reading", value: o.finished ? "Yes" : "No", status: o.finished ? "good" : "bad", note: heard };
+      ? { id: "finished", label: "Finished reading", value: "–", status: "none", note: "Not read yet" }
+      : {
+          id: "finished",
+          label: "Finished reading",
+          value: o.finished ? "Yes" : "No",
+          status: o.finished ? "good" : "bad",
+          note: heard,
+        };
   return [story, spots, speed, finished];
+}
+
+/** The hard places, opened from the Hard places tile: why each was flagged and what was answered. */
+function HardPlaces({
+  places,
+  storyLang,
+  answersLang,
+  asked,
+  onClose,
+}: {
+  places: HardPlaceResult[];
+  storyLang: Language;
+  answersLang: Language;
+  asked: boolean;
+  onClose: () => void;
+}) {
+  const english = answersLang === "en";
+  return (
+    <section className="card hard-places" aria-label="Hard places">
+      <div className="row">
+        <h3>Hard places</h3>
+        <button onClick={onClose}>Close</button>
+      </div>
+      <p className="muted small">
+        {asked
+          ? "The places where the reading was hard, and what the buddy asked about them."
+          : "The places where the reading was hard. The buddy will ask about these."}
+      </p>
+      <ol className="places">
+        {places.map(({ spot, answer }, i) => (
+          <li key={i}>
+            <div className="answer-head">
+              <span className="answer-tags">
+                <span className="tag">{spot.kind === "word" ? "Word" : "Sentence"}</span>
+                {answer ? <ResultChip result={answer.result} /> : asked && <span className="chip none">Not asked</span>}
+              </span>
+            </div>
+            <p className="place-text" lang={storyLang}>
+              {spot.kind === "word" ? <b>{spot.word}</b> : `“${spot.sentence}”`}
+            </p>
+            {spot.kind === "word" && spot.sentence && (
+              <p className="muted small" lang={storyLang}>
+                In: “{spot.sentence}”
+              </p>
+            )}
+            {spot.why && <p className="muted small">Why it was hard: {spot.why}</p>}
+            {answer && (
+              <>
+                <p>
+                  <span className="muted">Asked:</span> <span lang={answersLang}>{answer.question || answer.target}</span>
+                  {!english && answer.questionEnglish && <span className="muted"> ({answer.questionEnglish})</span>}
+                </p>
+                <p>
+                  <span className="muted">Answer:</span> <span lang={answersLang}>“{answer.answer}”</span>
+                  {!english && answer.answerEnglish && <span className="muted"> (“{answer.answerEnglish}”)</span>}
+                </p>
+                <p className="muted small">{answer.reason}</p>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 function list(items: string[]): string {
@@ -82,6 +155,8 @@ export function Feedback({
   answersCount,
   reading,
   readingBadge,
+  hardPlaces,
+  hardPlacesAsked,
 }: {
   idPrefix: string;
   summary: string | null;
@@ -93,7 +168,11 @@ export function Feedback({
   answersCount: number;
   reading: ReactNode;
   readingBadge?: string;
+  hardPlaces: HardPlaceResult[]; // with answers once asked, else the places the buddy will ask about
+  hardPlacesAsked: boolean;
 }) {
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const answersLang = lang;
   const tabs: TabDef[] = [
     {
       id: "overview",
@@ -101,7 +180,35 @@ export function Feedback({
       render: (go) => (
         <div className="overview">
           {before}
-          <Tiles tiles={tiles} />
+          <Tiles
+            tiles={tiles.map((t) =>
+              t.id === "spots"
+                ? hardPlaces.length
+                  ? {
+                      ...t,
+                      action: placesOpen ? "Hide the hard places" : "Show the hard places",
+                      expanded: placesOpen,
+                      onClick: () => setPlacesOpen(!placesOpen),
+                    }
+                  : t
+                : t.id === "story"
+                  ? answers
+                    ? { ...t, action: "See the answers", onClick: () => go("answers") }
+                    : t
+                  : t.value !== "–"
+                    ? { ...t, action: "See the reading", onClick: () => go("reading") }
+                    : t,
+            )}
+          />
+          {placesOpen && hardPlaces.length > 0 && (
+            <HardPlaces
+              places={hardPlaces}
+              storyLang={lang}
+              answersLang={answersLang}
+              asked={hardPlacesAsked}
+              onClose={() => setPlacesOpen(false)}
+            />
+          )}
           <div className="overview-row">
             <section className="card">
               <h3>What went well</h3>

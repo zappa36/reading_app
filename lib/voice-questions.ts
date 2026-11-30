@@ -113,14 +113,14 @@ const PHRASES: Record<Language, { thanks: string; more: string; bye: string; hel
     more: "„Kannst du das genauer sagen?“",
     bye: "„Super gemacht! Tschüss!“",
     hello: "Hallo! Toll, dass du die Geschichte gelesen hast. Ich habe ein paar Fragen dazu.",
-    word: "„Was bedeutet …?“ or „Was ist ein/eine …?“",
+    word: 'for "Freund": „Wer ist der Freund in der Geschichte?“; for "Mähne": „Wo hat ein Pferd eine Mähne?“; or „Weißt du, wie man … auf Italienisch oder Englisch sagt?“',
   },
   en: {
     thanks: '"Thank you!", "Great!" or "Well done!"',
     more: '"Can you tell me a bit more?"',
     bye: '"Well done! Bye!"',
     hello: "Hi! Well done reading the story. I have a few questions about it.",
-    word: '"What does … mean?"',
+    word: 'for "friend": "Who is the friend in the story?"; for "mane": "Where does a horse have its mane?"; or "Do you know how to say … in Italian or German?"',
   },
 };
 
@@ -145,7 +145,7 @@ export function buildAgentPrompt(opts: {
     ? opts.hardSpots
         .map((s, i) =>
           s.kind === "word"
-            ? `${i + 1}. The word "${s.word}" (${s.why}) in the sentence: "${s.sentence}"\n   Ask what "${s.word}" means, e.g. ${p.word}`
+            ? `${i + 1}. The word "${s.word}" (${s.why}) in the sentence: "${s.sentence}"\n   Find out whether the child knows this word with one easy question about it, e.g. ${p.word}`
             : `${i + 1}. The sentence: "${s.sentence}" (${s.why})\n   Ask one simple question about what this sentence says, without reading or quoting it.`,
         )
         .join("\n")
@@ -167,11 +167,13 @@ ${overall}
 PART 2 – places where the reading was hard (ask these after part 1):
 ${spots}
 
+ASKING ABOUT A WORD: a 7-year-old can't define words, even words they know well. Never ask "What is a …?" or "What does … mean?". Ask instead about the word in the story (who, what, where), about where it comes up in everyday life, or how to say it in another language they know. One short question that can be answered in a few words.
+
 JUDGING: after each answer decide "right", "partly" or "not_yet".
 - Ask ONE short follow-up, such as ${p.more}, only if the answer is unclear, very short or not about the question. Never ask a follow-up when the answer is clear, even if it is wrong.
 - A follow-up must not contain any hint: don't add words, places or names from the story.
 - If the right answer only comes after a follow-up, the result is "partly".
-- The child may answer in German, Italian or English: judge only the meaning, not the language, the grammar or the pronunciation. For a word, an explanation, an example or a translation into Italian or English all count as right.
+- The child may answer in German, Italian or English: judge only the meaning, not the language, the grammar or the pronunciation. For a word, an answer from the story that shows the word was understood, an example, an explanation or a translation all count as right.
 - When you have finished with a question (after the follow-up, if you asked one), call the tool record_answer once for it, silently, without mentioning it to the child. Never call it before a follow-up: decide first, record once.
 
 HOW TO TALK:

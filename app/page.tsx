@@ -23,7 +23,7 @@ import {
   summariseVoice,
 } from "@/lib/voice-questions";
 import { Timeline, TimelineLegend } from "./timeline";
-import { describeReview, reviewAfterQuestions } from "@/lib/review";
+import { describeReview, hardPlaceResults, reviewAfterQuestions } from "@/lib/review";
 import { meaningOf, VoiceAnswers, VoiceQuestions } from "./voice-questions";
 import { Feedback, resultTiles } from "./feedback";
 import { PageNav, RecordBar, TopBar } from "./ui";
@@ -406,6 +406,7 @@ function AttemptDetails({
   const needed = r.expectedSeconds * SETTINGS.readCheckShare;
   const lastWordHeard = r.scribeHints?.words.filter((w) => w.text.replace(/[^\p{L}\p{N}]/gu, "")).at(-1)?.matched;
   const canAsk = a.sentence === story.text;
+  const plannedSpots = canAsk ? pickHardSpots(a.sentence, r.hardWords ?? [], 3, story.names) : [];
   const services = [
     { label: "Scribe with hints", result: a.scribeHints, match: r.scribeHints },
     { label: "Scribe, no hints", result: a.scribePlain, match: r.scribePlain },
@@ -593,7 +594,7 @@ function AttemptDetails({
               language={a.language}
               story={a.sentence}
               questions={story.questions}
-              hardSpots={pickHardSpots(a.sentence, r.hardWords ?? [], 3, story.names)}
+              hardSpots={plannedSpots}
               onDone={(voice) => updateAttempt(a.id, { voice })}
             />
           ) : !canAsk ? (
@@ -615,6 +616,10 @@ function AttemptDetails({
         answersCount={a.voice?.answers.length ?? 0}
         reading={reading}
         readingBadge={f?.wpm ? `${Math.round(f.wpm)} wpm` : undefined}
+        hardPlaces={
+          a.voice && canAsk ? hardPlaceResults(a.sentence, a.voice) : plannedSpots.map((spot) => ({ spot, answer: null }))
+        }
+        hardPlacesAsked={Boolean(a.voice)}
       />
     </section>
   );

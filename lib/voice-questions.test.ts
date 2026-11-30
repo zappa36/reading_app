@@ -65,6 +65,9 @@ test("buildAgentPrompt contains the story, the questions, the hard spots and the
   assert.ok(prompt.includes("Ask exactly these 5 questions"));
   assert.ok(prompt.includes("record_answer") && prompt.includes("end_call"));
   assert.ok(prompt.includes("Never say that an answer was wrong"));
+  // Children can't define words: no "What is a …?" questions.
+  assert.ok(prompt.includes('Never ask "What is a …?" or "What does … mean?"'));
+  assert.ok(!prompt.includes("Was bedeutet"));
   const none = buildAgentPrompt({ language: "en", story: LANGUAGES.en.text, questions: LANGUAGES.en.questions, hardSpots: [] });
   assert.ok(none.includes("Speak only English") && none.includes("skip part 2") && none.includes("these 2 questions"));
 });

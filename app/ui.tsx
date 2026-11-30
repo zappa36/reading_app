@@ -175,7 +175,16 @@ export function PageNav({ current }: { current: "speech" | "check" | "changes" }
 // ---------- Result tiles ----------
 
 export type TileStatus = "good" | "warn" | "bad" | "none";
-export type Tile = { label: string; value: string; status: TileStatus; note: string };
+export type Tile = {
+  id: "story" | "spots" | "speed" | "finished";
+  label: string;
+  value: string;
+  status: TileStatus;
+  note: string;
+  action?: string; // shown when the tile can be clicked, e.g. "Show the hard places"
+  onClick?: () => void;
+  expanded?: boolean; // for a tile that opens a list below
+};
 
 const STATUS_ICON: Record<TileStatus, ReactNode> = {
   good: <CheckIcon />,
@@ -187,16 +196,33 @@ const STATUS_ICON: Record<TileStatus, ReactNode> = {
 export function Tiles({ tiles }: { tiles: Tile[] }) {
   return (
     <div className="tiles">
-      {tiles.map((t) => (
-        <div key={t.label} className="tile">
-          <span className="tile-label">{t.label}</span>
-          <span className="tile-value">{t.value}</span>
-          <span className={`tile-note ${t.status}`}>
-            {STATUS_ICON[t.status]}
-            {t.note}
-          </span>
-        </div>
-      ))}
+      {tiles.map((t) => {
+        const body = (
+          <>
+            <span className="tile-label">{t.label}</span>
+            <span className="tile-value">{t.value}</span>
+            <span className={`tile-note ${t.status}`}>
+              {STATUS_ICON[t.status]}
+              {t.note}
+            </span>
+            {t.onClick && t.action && <span className="tile-action">{t.action}</span>}
+          </>
+        );
+        return t.onClick ? (
+          <button
+            key={t.id}
+            className="tile clickable"
+            onClick={t.onClick}
+            aria-expanded={t.expanded}
+          >
+            {body}
+          </button>
+        ) : (
+          <div key={t.id} className="tile">
+            {body}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-30T16:56:56Z",
+    title: "Easier word questions, and a clickable Hard places tile",
+    details: [
+      "The buddy no longer asks \u201cWhat is a friend?\u201d: children can't define words, even ones they know well. It now asks about the word through the story (\u201cWer ist der Freund in der Geschichte?\u201d), through everyday life (\u201cWo hat ein Pferd eine Mähne?\u201d), or for the word in Italian or English. Tested with the real buddy and a pretend child.",
+      "Click the Hard places tile in the Overview to see each hard place: the word or sentence, why it was hard, what the buddy asked, the answer (in English too) and the result. Before the questions it shows the places the buddy will ask about.",
+      "The other tiles can be clicked too: Whole story opens the answers, Reading speed and Finished reading open the Reading tab.",
+    ],
+  },
+  {
     time: "2026-11-30T16:37:28Z",
     title: "New look: child screens and a feedback page with tabs",
     details: [

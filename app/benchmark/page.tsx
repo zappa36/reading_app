@@ -28,7 +28,7 @@ import {
   type VoiceResult,
 } from "@/lib/voice-questions";
 import { Timeline, TimelineLegend } from "../timeline";
-import { describeReview, reviewAfterQuestions } from "@/lib/review";
+import { describeReview, hardPlaceResults, reviewAfterQuestions } from "@/lib/review";
 import { meaningOf, VoiceAnswers, VoiceQuestions } from "../voice-questions";
 import { Feedback, resultTiles } from "../feedback";
 import { PageNav, RecordBar, Stars, Steps, TopBar } from "../ui";
@@ -632,6 +632,12 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
   if (!b) return null;
   const ranges = paragraphRanges(b, run.heroName);
   const f = s.analysis?.fluency ?? null;
+  const text = passageText(b, run.heroName);
+  const hardPlaces = run.voice
+    ? hardPlaceResults(text, run.voice)
+    : s.read
+      ? pickHardSpots(text, s.hardWords, 3, [run.heroName]).map((spot) => ({ spot, answer: null }))
+      : [];
 
   const clickQuestions =
     s.questionsAnswered > 0 ? (
@@ -814,6 +820,8 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
         answersCount={(run.voice?.answers.length ?? 0) + s.questionsAnswered}
         reading={reading}
         readingBadge={s.wpm ? `${Math.round(s.wpm)} wpm` : undefined}
+        hardPlaces={hardPlaces}
+        hardPlacesAsked={Boolean(run.voice)}
       />
     </section>
   );

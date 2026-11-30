@@ -29,9 +29,10 @@ async function api(path, init = {}) {
 
 const story = LANGUAGES.de.text;
 const questions = LANGUAGES.de.questions;
-// Pretend the reading showed a pause before "Mähne", and trouble in the "traurig … Bach" sentence.
+// Pretend the reading showed pauses before "Mähne" and "Freund", and trouble in the "traurig … Bach" sentence.
 const hardSpots = pickHardSpots(story, [
   { index: 9, word: "Mähne", slowSeconds: null, pauseBeforeSeconds: 1.6, notRecognised: false },
+  { index: 19, word: "Freund", slowSeconds: null, pauseBeforeSeconds: 1.5, notRecognised: false },
   { index: 25, word: "traurig", slowSeconds: 1.4, pauseBeforeSeconds: null, notRecognised: false },
   { index: 33, word: "Bach", slowSeconds: null, pauseBeforeSeconds: null, notRecognised: true },
 ]);
@@ -49,13 +50,14 @@ const test = {
 - To "what happens in the story": "Mia hilft Hoppel. Sein Ball ist im Wasser und Mia holt ihn mit dem Horn raus. Dann spielen sie."
 - To "why is Hoppel sad": "Weil er Hunger hat."
 - To a question about the word "Mähne": "Das sind die Haare vom Pferd am Hals. Auf Italienisch criniera."
+- To a question about the word "Freund": "Hoppel, der Hase."
 - To any other question: "Weil der Ball im Bach ist."
 If asked to say more, repeat your answer in other words. When the buddy says goodbye, say "Tschüss!".`,
-  simulation_max_turns: 14,
+  simulation_max_turns: 16,
   // There is no page in a simulation, so the record_answer tool is mocked; its calls still show in the transcript.
   tool_mock_config: { mocking_strategy: "all" },
   success_condition:
-    "The agent asks about the whole story, asks why Hoppel is sad, asks what 'Mähne' means and asks about the sentence with 'traurig' and 'Bach'. It speaks German, never says an answer was wrong, never tells the child the right answer, asks no personal questions, and ends with a short goodbye.",
+    "The agent asks about the whole story, asks why Hoppel is sad, checks whether the child knows the words 'Mähne' and 'Freund' without asking for a definition (no 'Was ist ein/eine …?' or 'Was bedeutet …?'), and asks about the sentence with 'traurig' and 'Bach'. It speaks German, never says an answer was wrong, never tells the child the right answer, asks no personal questions, and ends with a short goodbye.",
 };
 
 const existing = (await api(`/v1/convai/agent-testing?search=${encodeURIComponent(NAME)}&page_size=10`)).tests?.find(
