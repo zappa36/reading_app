@@ -311,7 +311,7 @@ Open questions:
 - [ ] Hero art: draw the SVGs yourself, hire an illustrator, or generate them?
 - [ ] Should you approve each story before she reads it, or only see it afterwards?
 - [ ] Is the PC microphone good enough, or is a headset needed?
-- [ ] Working name for the app.
+- [ ] Working name for the app ("Lesebuddy" is used on the test site until one is chosen).
 - [x] Who writes the benchmark texts? We do (decided Nov 27, 2026; see Measuring progress). Her teacher will be asked to check them.
 - [ ] Ask her teacher: when did German reading start for her group?
 - [ ] Ask her teacher: which German reading materials does the class use?

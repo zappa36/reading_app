@@ -5,7 +5,7 @@
 // between the browser and ElevenLabs; our server only hands out a short-lived
 // signed link (app/api/agent-session). Nothing is recorded by the app.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SETTINGS, type Language } from "@/lib/sentences";
 import { normalizeWord } from "@/lib/compare";
 import { PRACTICE_GROUPS, type PracticeGroup, type Review } from "@/lib/review";
@@ -14,7 +14,6 @@ import {
   agentFirstMessage,
   buildAgentPrompt,
   cleanAgentText,
-  readingProfile,
   summariseVoice,
   toVoiceAnswer,
   type HardSpot,
@@ -23,13 +22,44 @@ import {
   type VoiceAnswerResult,
   type VoiceResult,
 } from "@/lib/voice-questions";
+import { Buddy, CheckIcon, MicIcon, NotYetIcon, PartlyIcon, PlayIcon, StopIcon, VoiceBars } from "./ui";
 
 type Status = "idle" | "connecting" | "talking";
 type Session = { endSession(): Promise<void> };
 
-const SAY: Record<Language, { start: string; speaking: string; listening: string; connecting: string }> = {
-  de: { start: "▶ Fragen starten", speaking: "Hör gut zu …", listening: "Jetzt bist du dran!", connecting: "Einen Moment …" },
-  en: { start: "▶ Start the questions", speaking: "Listen …", listening: "Your turn!", connecting: "One moment …" },
+const SAY: Record<
+  Language,
+  {
+    title: string;
+    sub: string;
+    start: string;
+    speaking: string;
+    listening: string;
+    answer: string;
+    connecting: string;
+    question: (n: number, of: number) => string;
+  }
+> = {
+  de: {
+    title: "Jetzt kommen ein paar Fragen!",
+    sub: "Ich frage dich etwas zur Geschichte. Du antwortest einfach laut.",
+    start: "Fragen starten",
+    speaking: "Hör gut zu …",
+    listening: "Jetzt bist du dran!",
+    answer: "Sag deine Antwort laut.",
+    connecting: "Einen Moment …",
+    question: (n, of) => `Frage ${n} von ${of}`,
+  },
+  en: {
+    title: "Now a few questions!",
+    sub: "I'll ask you about the story. Just answer out loud.",
+    start: "Start the questions",
+    speaking: "Listen …",
+    listening: "Your turn!",
+    answer: "Say your answer out loud.",
+    connecting: "One moment …",
+    question: (n, of) => `Question ${n} of ${of}`,
+  },
 };
 
 function describeSpot(s: HardSpot): string {
@@ -43,18 +73,35 @@ function problemText(e: unknown): string {
   return `The questions could not start: ${e instanceof Error ? e.message : String(e)}`;
 }
 
+/** Dots for the questions: done, current, still to come. */
+function ProgressDots({ done, total, language }: { done: number; total: number; language: Language }) {
+  const current = Math.min(done + 1, total);
+  return (
+    <div className="progress-dots">
+      <span aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={i < done ? "done" : i === done ? "now" : ""} />
+        ))}
+      </span>
+      <span lang={language}>{SAY[language].question(current, total)}</span>
+    </div>
+  );
+}
+
 export function VoiceQuestions({
   language,
   story,
   questions,
   hardSpots,
   onDone,
+  footer,
 }: {
   language: Language;
   story: string;
   questions: OverallQuestion[];
   hardSpots: HardSpot[];
   onDone: (result: VoiceResult) => void;
+  footer?: ReactNode; // extra links for the grown-ups' note
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const [mode, setMode] = useState<"speaking" | "listening">("speaking");
@@ -85,6 +132,7 @@ export function VoiceQuestions({
   }, []);
 
   const total = questions.length + hardSpots.length;
+  const say = SAY[language];
 
   function finish(problem: string | null) {
     const d = dataRef.current;
@@ -170,57 +218,100 @@ export function VoiceQuestions({
 
   if (status === "idle") {
     return (
-      <div className="voice">
-        <p className="muted small" lang="en">
-          A voice buddy asks {total} short questions out loud: {questions.length} about the whole story
-          {hardSpots.length > 0 ? `, then ${hardSpots.length} about places where the reading was hard` : ""}. The child
-          answers by talking. It takes about two minutes; a quiet room helps.
-        </p>
-        {hardSpots.length > 0 && (
-          <details className="small" lang="en">
-            <summary>Which hard places it will ask about</summary>
-            <ul>
-              {hardSpots.map((s, i) => (
-                <li key={i}>{describeSpot(s)}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-        <button className="record" onClick={start}>
-          {SAY[language].start}
-        </button>
-        {error && <p className="error">{error}</p>}
-        <p className="muted small" lang="en">
-          The conversation runs on ElevenLabs. No audio is kept; the written conversation is deleted there after
-          30 days. Results stay in this browser.
-        </p>
+      <div className="voice-wrap">
+        <section className="voice card">
+          <Buddy size={120} />
+          <h2 className="voice-title" lang={language}>
+            {say.title}
+          </h2>
+          <p className="voice-sub" lang={language}>
+            {say.sub}
+          </p>
+          <button className="record" onClick={start} lang={language}>
+            <PlayIcon />
+            {say.start}
+          </button>
+          {error && <p className="error">{error}</p>}
+        </section>
+        <aside className="grownups-note" lang="en" aria-label="For grown-ups">
+          <p className="grownups-title">For grown-ups</p>
+          <p>
+            A voice buddy asks {total} short questions out loud: {questions.length} about the whole story
+            {hardSpots.length > 0 ? `, then ${hardSpots.length} about places where the reading was hard` : ""}. The child
+            answers by talking. It takes about two minutes; a quiet room helps.
+          </p>
+          <p>
+            The conversation runs on ElevenLabs. No audio is kept; the written conversation is deleted there after 30
+            days. Results stay in this browser.
+          </p>
+          {(hardSpots.length > 0 || footer) && (
+            <div className="grownups-links">
+              {hardSpots.length > 0 && (
+                <details>
+                  <summary>Which hard places it will ask about</summary>
+                  <ul>
+                    {hardSpots.map((s, i) => (
+                      <li key={i}>{describeSpot(s)}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {footer}
+            </div>
+          )}
+        </aside>
       </div>
     );
   }
 
+  const connecting = status === "connecting";
+  const listening = !connecting && mode === "listening";
   return (
-    <div className="voice">
-      <div className="voice-live" aria-live="polite">
-        <div className={`voice-orb ${status === "connecting" ? "connecting" : mode}`} aria-hidden />
-        <p className="voice-status" lang={language}>
-          {status === "connecting" ? SAY[language].connecting : mode === "speaking" ? SAY[language].speaking : SAY[language].listening}
-        </p>
-        <p className="muted small" lang="en">
-          {status === "connecting"
-            ? "Connecting… allow the microphone if the browser asks."
-            : `${mode === "speaking" ? "The buddy is talking." : "Listening: the child can answer now."} ${Math.min(answers.length, total)} of ${total} questions done.`}
-        </p>
-        <button onClick={stop} disabled={status === "connecting"}>
-          ■ Stop the questions
-        </button>
+    <div className="voice-wrap">
+      <section className={`voice card${listening ? " listening" : ""}`} aria-live="polite">
+        <div className={`buddy-rings ${connecting ? "connecting" : listening ? "listening" : "speaking"}`}>
+          <span className="ring outer" aria-hidden="true" />
+          <span className="ring inner" aria-hidden="true" />
+          <Buddy mood={listening ? "listening" : connecting ? "happy" : "talking"} size={150} />
+          {listening && (
+            <span className="mic-badge" aria-hidden="true">
+              <MicIcon size={26} />
+            </span>
+          )}
+        </div>
+        <h2 className="voice-title" lang={language}>
+          {connecting ? say.connecting : listening ? say.listening : say.speaking}
+        </h2>
+        {listening && (
+          <>
+            <p className="voice-sub" lang={language}>
+              {say.answer}
+            </p>
+            <VoiceBars />
+          </>
+        )}
+        {!connecting && <ProgressDots done={Math.min(answers.length, total)} total={total} language={language} />}
+      </section>
+      <div className="grownups-row" lang="en">
+        <span>
+          For grown-ups:{" "}
+          {connecting
+            ? "connecting… allow the microphone if the browser asks."
+            : `${listening ? "listening, the child can answer now." : "the buddy is talking."} ${Math.min(answers.length, total)} of ${total} questions done.`}
+        </span>
+        <span className="row gap">
+          {transcript.length > 0 && (
+            <details className="voice-transcript">
+              <summary>What was said</summary>
+              <Transcript lines={transcript} language={language} />
+            </details>
+          )}
+          <button onClick={stop} disabled={connecting}>
+            <StopIcon size={12} /> Stop the questions
+          </button>
+        </span>
       </div>
       {error && <p className="error">{error}</p>}
-      {transcript.length > 0 && (
-        <details className="voice-transcript">
-          <summary>What was said</summary>
-          <Transcript lines={transcript} language={language} />
-        </details>
-      )}
     </div>
   );
 }
@@ -242,29 +333,26 @@ const KIND_LABEL: Record<VoiceAnswer["kind"], string> = {
   word: "Hard word",
   sentence: "Hard sentence",
 };
-const RESULT_LABEL: Record<VoiceAnswerResult, string> = { right: "right", partly: "partly", not_yet: "not yet" };
-const UNDERSTANDING_LABEL = {
-  understood: "understood the story",
-  partly: "understood part of the story",
-  not_yet: "didn't understand the story yet",
-} as const;
+export const RESULT_LABEL: Record<VoiceAnswerResult, string> = { right: "right", partly: "partly", not_yet: "not yet" };
+const RESULT_CHIP: Record<VoiceAnswerResult, { label: string; icon: ReactNode }> = {
+  right: { label: "Right", icon: <CheckIcon size={14} /> },
+  partly: { label: "Partly", icon: <PartlyIcon size={14} /> },
+  not_yet: { label: "Not yet", icon: <NotYetIcon size={14} /> },
+};
 
-/** The results of the spoken questions, for the parent. Results can be corrected. */
-export function VoiceResults({
+/** Each spoken answer with the buddy's result, which the parent can change. */
+export function VoiceAnswers({
   voice,
   overallQuestions,
-  smooth,
   onChange,
   onRedo,
 }: {
   voice: VoiceResult;
   overallQuestions: number;
-  smooth: boolean | null; // whether the reading flowed, if known
   onChange: (v: VoiceResult) => void;
   onRedo?: () => void;
 }) {
   const s = summariseVoice(voice, SETTINGS, overallQuestions);
-  const profile = smooth === null ? null : readingProfile(smooth, s.understanding);
   const english = voice.language === "en";
 
   function setResult(i: number, result: VoiceAnswerResult) {
@@ -276,41 +364,20 @@ export function VoiceResults({
 
   return (
     <div className="voice-results">
-      {profile && <p className="profile">{profile}</p>}
-      <ul>
-        <li>
-          Questions about the whole story:{" "}
-          {s.understanding ? (
-            <>
-              <b>{UNDERSTANDING_LABEL[s.understanding]}</b> ({Math.round((s.overallScore ?? 0) * 100)}% of{" "}
-              {s.overallAnswered} {s.overallAnswered === 1 ? "answer" : "answers"}; right = 1, partly = ½)
-            </>
-          ) : (
-            "not answered"
-          )}
-        </li>
-        {(voice.hardSpots.length > 0 || s.spotsAnswered > 0) && (
-          <li>
-            Questions about the hard places:{" "}
-            {s.spotScore === null ? "not answered" : <b>{Math.round(s.spotScore * 100)}%</b>}
-            {s.spotsAnswered > 0 && ` of ${s.spotsAnswered} ${s.spotsAnswered === 1 ? "answer" : "answers"}`}
-          </li>
-        )}
-        {s.notAnswered > 0 && (
-          <li className="muted">
-            {s.notAnswered} {s.notAnswered === 1 ? "question wasn't" : "questions weren't"} answered (the conversation
-            ended early).
-          </li>
-        )}
-      </ul>
-
+      <p className="muted">The buddy judged each answer. If you disagree, change the result: the scores update.</p>
       <ol className="voice-answers">
         {voice.answers.map((a, i) => (
-          <li key={i} className={a.result}>
-            <div className="row">
-              <span className="tag">{KIND_LABEL[a.kind]}</span>
-              <label className="small">
-                Result{" "}
+          <li key={i}>
+            <div className="answer-head">
+              <span className="answer-tags">
+                <span className="tag">{KIND_LABEL[a.kind]}</span>
+                <span className={`chip ${a.result}`}>
+                  {RESULT_CHIP[a.result].icon}
+                  {RESULT_CHIP[a.result].label}
+                </span>
+              </span>
+              <label className="small muted change">
+                Change
                 <select value={a.result} onChange={(e) => setResult(i, e.target.value as VoiceAnswerResult)}>
                   {(Object.keys(RESULT_LABEL) as VoiceAnswerResult[]).map((r) => (
                     <option key={r} value={r}>
@@ -335,10 +402,12 @@ export function VoiceResults({
           </li>
         ))}
       </ol>
-      <p className="muted small">
-        The buddy judges each answer. If you disagree, change the result: the scores update.
-      </p>
-
+      {s.notAnswered > 0 && (
+        <p className="muted small">
+          {s.notAnswered} {s.notAnswered === 1 ? "question wasn't" : "questions weren't"} answered (the conversation ended
+          early).
+        </p>
+      )}
       {voice.transcript.length > 0 && (
         <details className="voice-transcript">
           <summary>The whole conversation</summary>
@@ -372,11 +441,12 @@ const GROUP_LABEL: Record<PracticeGroup, string> = {
   not_asked: "Not asked about",
 };
 
-/** The hard words revised with the answers, areas to improve and what went well. */
-export function WorkOn({ review, lang }: { review: Review; lang: Language }) {
+/** The hard words revised with the answers, and the areas to improve. */
+export function WordsAndAreas({ review, lang }: { review: Review; lang: Language }) {
   return (
     <div className="work-on">
-      <h4>Words to practise</h4>
+      <p className="muted">The hard words from the reading, checked against the answers.</p>
+      <h3>Words to practise</h3>
       {review.words.length === 0 ? (
         <p className="muted">None this time.</p>
       ) : (
@@ -386,10 +456,11 @@ export function WorkOn({ review, lang }: { review: Review; lang: Language }) {
           return (
             <div key={g} className="practice-group">
               <p className="tag">{GROUP_LABEL[g]}</p>
-              <ul className="hard-list">
+              <ul className={`word-cards ${g}`}>
                 {words.map((w) => (
                   <li key={w.word}>
-                    <b lang={lang}>{w.word}</b> <span className="muted">{w.detail}</span>
+                    <b lang={lang}>{w.word}</b>
+                    <span className="muted small">{w.detail}</span>
                   </li>
                 ))}
               </ul>
@@ -399,39 +470,47 @@ export function WorkOn({ review, lang }: { review: Review; lang: Language }) {
       )}
       {review.leftOut.length > 0 && (
         <p className="muted small">
-          Left out: <span lang={lang}>{review.leftOut.join(", ")}</span>. Small words like these were only flagged
-          because of a stop or the speech recognition; when they matter, their sentence is listed below.
+          Left out: <span lang={lang}>{review.leftOut.join(", ")}</span>. Small words like these were only flagged because
+          of a stop or the speech recognition; when they matter, their sentence is listed below.
         </p>
       )}
 
-      <h4>Areas to improve</h4>
+      <h3>Areas to improve</h3>
       {review.areas.length === 0 ? (
         <p className="muted">Nothing stood out this time.</p>
       ) : (
-        <ul className="areas">
-          {review.areas.map((a) => (
+        <ol className="areas">
+          {review.areas.map((a, n) => (
             <li key={a.title}>
-              <b>{a.title}</b>
-              <ul>
+              <span className="area-no" aria-hidden="true">
+                {n + 1}
+              </span>
+              <div>
+                <b>{a.title}</b>
                 {a.details.map((d, i) => (
-                  <li key={i}>{d}</li>
+                  <p key={i}>{d}</p>
                 ))}
-              </ul>
+              </div>
             </li>
           ))}
-        </ul>
-      )}
-
-      {review.strengths.length > 0 && (
-        <>
-          <h4>What went well</h4>
-          <ul className="strengths">
-            {review.strengths.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ul>
-        </>
+        </ol>
       )}
     </div>
+  );
+}
+
+/** What went well, for the overview. */
+export function WentWell({ strengths }: { strengths: string[] }) {
+  return strengths.length === 0 ? (
+    <p className="muted">Nothing to show yet.</p>
+  ) : (
+    <ul className="strengths">
+      {strengths.map((s, i) => (
+        <li key={i}>
+          <CheckIcon size={18} />
+          {s}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { CHANGES } from "@/lib/changelog";
 import { LocalTime } from "../local-time";
+import { PageNav, TopBar } from "../ui";
 
 export const metadata: Metadata = {
   title: "What's New",
@@ -14,11 +14,12 @@ export default function ChangelogPage() {
   const builtAt = process.env.APP_BUILD_TIME;
 
   return (
+    <>
+    <TopBar>
+      <PageNav current="changes" />
+    </TopBar>
     <main>
       <header className="top">
-        <p>
-          <Link href="/">← Speech test</Link>
-        </p>
         <h1>What&apos;s new</h1>
       </header>
 
@@ -59,5 +60,6 @@ export default function ChangelogPage() {
         </ol>
       </section>
     </main>
+    </>
   );
 }

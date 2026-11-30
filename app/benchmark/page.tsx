@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   BENCHMARKS,
   fillHero,
@@ -22,6 +21,7 @@ import {
   describeVoiceAnswers,
   midSentencePausedShare,
   pickHardSpots,
+  readingOnlyLine,
   readingProfile,
   readingWasSmooth,
   summariseVoice,
@@ -29,7 +29,9 @@ import {
 } from "@/lib/voice-questions";
 import { Timeline, TimelineLegend } from "../timeline";
 import { describeReview, reviewAfterQuestions } from "@/lib/review";
-import { meaningOf, VoiceQuestions, VoiceResults, WorkOn } from "../voice-questions";
+import { meaningOf, VoiceAnswers, VoiceQuestions } from "../voice-questions";
+import { Feedback, resultTiles } from "../feedback";
+import { PageNav, RecordBar, Stars, Steps, TopBar } from "../ui";
 
 type Phase = "idle" | "recording" | "checking";
 type View = "setup" | "reading" | "questions" | "done";
@@ -55,7 +57,7 @@ function understandingOf(run: BenchmarkRun, b: Benchmark | undefined) {
   const f = s.read ? (s.analysis?.fluency ?? null) : null;
   const smooth = f ? readingWasSmooth(s.words, s.hardWords, midSentencePausedShare(f, SETTINGS), SETTINGS) : null;
   const voice = run.voice ? summariseVoice(run.voice, SETTINGS, b?.spokenQuestions.length) : null;
-  const profile = voice && smooth !== null ? readingProfile(smooth, voice.understanding) : null;
+  const profile = voice && smooth !== null ? readingProfile(smooth, voice.understanding, voice.spotScore) : null;
   // After the questions: the hard words revised with the answers, and what to work on.
   const review =
     run.voice && b
@@ -282,68 +284,87 @@ export default function ReadingCheckPage() {
 
   // ---------- Child-facing views: reading and questions ----------
 
+  const STEPS = ["Lesen", "Fragen", "Fertig"];
+  // The grown-ups' controls sit in the top bar, away from the child's buttons.
+  const grownUps = (
+    <div className="grownups" role="group" aria-label="For grown-ups" lang="en">
+      <span className="muted">For grown-ups:</span>
+      <button onClick={() => setShowEnglish(!showEnglish)} aria-pressed={showEnglish}>
+        {showEnglish ? "Hide English" : "Show English"}
+      </button>
+      <button onClick={leaveRun} disabled={phase === "checking"}>
+        Stop the reading check
+      </button>
+    </div>
+  );
+
   if (view === "reading" && run && bench) {
     const read = run.reading !== null;
     return (
-      <main>
-        <section className="card reader">
-          <div className="passage" lang={bench.language}>
-            {bench.paragraphs.map((p, i) => (
-              <p key={i}>{fillHero(p.text, run.heroName)}</p>
-            ))}
-          </div>
-          {/* On phones these controls stay at the bottom of the screen while she reads. */}
-          <div className="reading-controls">
-            {!read || phase !== "idle" ? (
-              <button
-                className={`record ${phase}`}
-                onClick={phase === "recording" ? stopReading : startReading}
-                disabled={phase === "checking"}
-              >
-                {phase === "recording" ? "■ Stop" : phase === "checking" ? "Checking…" : "● Record"}
-              </button>
-            ) : (
-              <button className="record" onClick={() => setView("questions")}>
-                Fragen →
-              </button>
-            )}
-            <div className="meter" aria-hidden>
-              <div style={{ width: `${phase === "recording" ? level * 100 : 0}%` }} />
+      <>
+        <TopBar middle={<Steps steps={STEPS} current={0} />}>{grownUps}</TopBar>
+        <main className="child">
+          <section className={`story-card${phase === "recording" ? " recording" : ""}`}>
+            <div className="passage" lang={bench.language}>
+              {bench.paragraphs.map((p, i) => (
+                <p key={i}>{fillHero(p.text, run.heroName)}</p>
+              ))}
             </div>
-            <p className="muted small">{phase === "recording" ? `Recording… ${elapsed.toFixed(0)} s` : " "}</p>
-            {error && <p className="error">{error}</p>}
-          </div>
-          <div className="row gap center small">
-            {read && phase === "idle" && (
-              <button onClick={() => saveRun({ ...run, reading: null })}>Record the reading again</button>
-            )}
-            <button onClick={leaveRun} disabled={phase === "checking"}>
-              Stop the reading check
-            </button>
-          </div>
-        </section>
-        <ParentEnglish show={showEnglish} onToggle={() => setShowEnglish(!showEnglish)}>
-          {bench.paragraphs.map((p, i) => (
-            <p key={i}>{fillHero(p.english, run.heroName)}</p>
-          ))}
-        </ParentEnglish>
-      </main>
+            <RecordBar
+              phase={phase}
+              level={level}
+              elapsed={elapsed}
+              lang={bench.language}
+              onStart={startReading}
+              onStop={stopReading}
+              error={error}
+            >
+              {read && phase === "idle" ? (
+                <button className="record" onClick={() => setView("questions")} lang="de">
+                  Weiter zu den Fragen →
+                </button>
+              ) : undefined}
+            </RecordBar>
+          </section>
+          {read && phase === "idle" && (
+            <p className="center-text small" lang="en">
+              <button className="link" onClick={() => saveRun({ ...run, reading: null })}>
+                Record the reading again
+              </button>
+            </p>
+          )}
+          {showEnglish && (
+            <section className="parent-english-text" lang="en" aria-label="English for the grown-up">
+              {bench.paragraphs.map((p, i) => (
+                <p key={i}>{fillHero(p.english, run.heroName)}</p>
+              ))}
+            </section>
+          )}
+        </main>
+      </>
     );
   }
 
   if (view === "questions" && run && bench && askBy === "voice") {
     const text = passageText(bench, run.heroName);
     return (
-      <main>
-        <section className="card reader">
-          <h2 lang="de">Fragen</h2>
+      <>
+        <TopBar middle={<Steps steps={STEPS} current={run.voice ? 2 : 1} />}>{grownUps}</TopBar>
+        <main className="child">
           {run.voice ? (
-            <>
-              <p className="page-text" lang="de">
-                Super gemacht!
+            <section className="card done-card">
+              <Stars />
+              <h1 lang="de">Super gemacht!</h1>
+              <p className="voice-sub" lang="de">
+                Du hast die Geschichte gelesen und alle Fragen beantwortet.
               </p>
-              <p className="muted small">All questions are done. Press Fertig to see the results.</p>
-            </>
+              <button className="record" onClick={finishRun} lang="de">
+                Fertig
+              </button>
+              <p className="muted small" lang="en">
+                For grown-ups: all questions are done. Press Fertig to see the results.
+              </p>
+            </section>
           ) : (
             <VoiceQuestions
               language={bench.language}
@@ -351,89 +372,82 @@ export default function ReadingCheckPage() {
               questions={bench.spokenQuestions}
               hardSpots={pickHardSpots(text, summariseRun(run, SETTINGS).hardWords, 3, [run.heroName])}
               onDone={(voice) => saveVoice(run.id, voice)}
+              footer={
+                <button className="link" onClick={() => setAskBy("click")}>
+                  Use the click questions instead
+                </button>
+              }
             />
           )}
-          <div className="row gap center">
-            <button className="record" onClick={finishRun} disabled={!run.voice}>
-              Fertig
-            </button>
-            <button onClick={leaveRun}>Stop the reading check</button>
-          </div>
-          {!run.voice && (
-            <p className="small center">
-              <button className="link" onClick={() => setAskBy("click")}>
-                Use the click questions instead
-              </button>
-            </p>
-          )}
-        </section>
-      </main>
+        </main>
+      </>
     );
   }
 
   if (view === "questions" && run && bench) {
     const allSolved = run.answers.every((a) => a !== null);
     return (
-      <main>
-        <section className="card">
-          <h2 lang="de">Fragen</h2>
-          <ol className="quiz" lang={bench.language}>
-            {bench.questions.map((q, qi) => {
-              const tries = picked[qi] ?? [];
-              const solved = run.answers[qi] !== null;
-              const lastWrong = !solved && tries.length > 0;
-              return (
-                <li key={qi}>
-                  <p className="quiz-q">{fillHero(q.question, run.heroName)}</p>
-                  {showEnglish && (
-                    <p className="quiz-en" lang="en">
-                      {fillHero(q.english, run.heroName)}
+      <>
+        <TopBar middle={<Steps steps={STEPS} current={1} />}>{grownUps}</TopBar>
+        <main className="child">
+          <section className="card">
+            <h1 lang="de">Fragen</h1>
+            <ol className="quiz" lang={bench.language}>
+              {bench.questions.map((q, qi) => {
+                const tries = picked[qi] ?? [];
+                const solved = run.answers[qi] !== null;
+                const lastWrong = !solved && tries.length > 0;
+                return (
+                  <li key={qi}>
+                    <p className="quiz-q">{fillHero(q.question, run.heroName)}</p>
+                    {showEnglish && (
+                      <p className="quiz-en" lang="en">
+                        {fillHero(q.english, run.heroName)}
+                      </p>
+                    )}
+                    <div className="quiz-options">
+                      {q.options.map((o, oi) => {
+                        const right = solved && oi === q.answer;
+                        const tried = tries.includes(oi) && oi !== q.answer;
+                        return (
+                          <button
+                            key={oi}
+                            className={`quiz-opt${right ? " right" : ""}${tried ? " tried" : ""}`}
+                            onClick={() => choose(qi, oi)}
+                            disabled={solved || tried}
+                          >
+                            {o}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {showEnglish && (
+                      <p className="quiz-en" lang="en">
+                        {q.optionsEnglish.join(" · ")}
+                      </p>
+                    )}
+                    <p className="quiz-feedback" aria-live="polite">
+                      {solved ? "Richtig!" : lastWrong ? "Schau noch einmal!" : " "}
                     </p>
-                  )}
-                  <div className="quiz-options">
-                    {q.options.map((o, oi) => {
-                      const right = solved && oi === q.answer;
-                      const tried = tries.includes(oi) && oi !== q.answer;
-                      return (
-                        <button
-                          key={oi}
-                          className={`quiz-opt${right ? " right" : ""}${tried ? " tried" : ""}`}
-                          onClick={() => choose(qi, oi)}
-                          disabled={solved || tried}
-                        >
-                          {o}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {showEnglish && (
-                    <p className="quiz-en" lang="en">
-                      {q.optionsEnglish.join(" · ")}
-                    </p>
-                  )}
-                  <p className="quiz-feedback" aria-live="polite">
-                    {solved ? "Richtig!" : lastWrong ? "Schau noch einmal!" : " "}
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
-          <div className="row gap">
-            <button className="record" onClick={finishRun} disabled={!allSolved}>
-              Fertig
-            </button>
-            <button onClick={leaveRun}>Stop the reading check</button>
-          </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="row gap">
+              <button className="record" onClick={finishRun} disabled={!allSolved} lang="de">
+                Fertig
+              </button>
+            </div>
+          </section>
           {!run.voice && (
-            <p className="small">
+            <p className="small center-text" lang="en">
               <button className="link" onClick={() => setAskBy("voice")}>
                 Use the voice questions instead
               </button>
             </p>
           )}
-        </section>
-        <ParentEnglish show={showEnglish} onToggle={() => setShowEnglish(!showEnglish)} />
-      </main>
+        </main>
+      </>
     );
   }
 
@@ -442,15 +456,13 @@ export default function ReadingCheckPage() {
   const selected = runs.find((r) => r.id === selectedId) ?? shown[shown.length - 1];
 
   return (
+    <>
+    <TopBar>
+      <PageNav current="check" />
+    </TopBar>
     <main>
       <header className="top">
-        <div className="row title">
-          <h1>Reading check</h1>
-          <nav className="row gap">
-            <Link href="/">← Speech test</Link>
-            <Link href="/changelog">What&apos;s new →</Link>
-          </nav>
-        </div>
+        <h1>Reading check</h1>
         <p className="muted">
           The child reads a fixed benchmark text aloud in one go, then a voice buddy asks questions about
           it. The same text each season shows whether their reading is getting more fluent, and whether
@@ -458,14 +470,7 @@ export default function ReadingCheckPage() {
         </p>
       </header>
 
-      {view === "done" && (
-        <section className="card reader">
-          <p className="page-text" lang="de">
-            Super gemacht!
-          </p>
-          <p className="muted">The results are below.</p>
-        </section>
-      )}
+      {view === "done" && <p className="notice">The reading check is finished. The results are below.</p>}
 
       <section className="card setup">
         <h2>Start a reading check</h2>
@@ -603,6 +608,7 @@ export default function ReadingCheckPage() {
         </p>
       </section>
     </main>
+    </>
   );
 }
 
@@ -622,76 +628,104 @@ function HardWordReasons({ h }: { h: HardWord }) {
 
 function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => void }) {
   const b = benchmarkOf(run);
-  const { s, smooth, review } = understandingOf(run, b);
+  const { s, smooth, voice, profile, review } = understandingOf(run, b);
   if (!b) return null;
   const ranges = paragraphRanges(b, run.heroName);
   const f = s.analysis?.fluency ?? null;
 
-  return (
-    <section className="card">
-      <div className="row">
-        <h2>
-          {run.reader ? `${run.reader} · ` : ""}
-          {SEASON_LABEL[b.season]}: <span lang="de">{b.title}</span> · v{run.version}
-        </h2>
-        <span className="muted small">{new Date(run.createdAt).toLocaleString()}</span>
-      </div>
-      <p className="muted small">
-        Hero&apos;s name: {run.heroName}
-        {run.finishedAt ? "" : " · unfinished"}
-      </p>
-      <label className="note">
-        Note
-        <input
-          id={`note-${run.id}`}
-          defaultValue={run.note}
-          placeholder="e.g. PC mic, after school"
-          onChange={(e) => saveRun({ ...run, note: e.target.value })}
-        />
-      </label>
+  const clickQuestions =
+    s.questionsAnswered > 0 ? (
+      <>
+        <h3>Click questions</h3>
+        <ol className="run-questions">
+          {b.questions.map((q, qi) => {
+            const ans = run.answers[qi];
+            return (
+              <li key={qi}>
+                <p lang={b.language}>{fillHero(q.question, run.heroName)}</p>
+                <p className="muted small">
+                  {fillHero(q.english, run.heroName)} Right answer: <span lang={b.language}>{q.options[q.answer]}</span>{" "}
+                  ({q.optionsEnglish[q.answer]})
+                </p>
+                <p className="small">
+                  <b>
+                    {ans === null
+                      ? "Not answered"
+                      : ans.firstTryRight
+                        ? "Right on the first try"
+                        : `Right after ${ans.tries} tries`}
+                  </b>
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      </>
+    ) : null;
 
-      <h3>Whole text</h3>
-      {s.read ? (
-        <ul>
-          <li>
-            Reading time (first to last word, without the hero&apos;s name): <b>{fmt(s.readingSeconds)} s</b> →{" "}
-            <b>{fmt(s.wpm, 0)} words per minute</b>, <b>{fmt(s.syllablesPerSecond)} syllables per second</b>
-          </li>
-          <li>
-            Time spent in pauses over {SETTINGS.pauseSeconds} s:{" "}
-            <b>{s.pausedShare === null ? "–" : `${Math.round(s.pausedShare * 100)}%`}</b>
-          </li>
-          <li>
-            Longest pause:{" "}
-            {s.longestPause ? (
-              <>
-                <b>{fmt(s.longestPause.seconds)} s</b>, before “{s.longestPause.before}”
-              </>
-            ) : (
-              "–"
-            )}
-          </li>
+  const reading = (
+    <div className="reading-tab">
+      <div className="overview-row">
+        <section className="card">
+          <h3>The reading</h3>
+          {s.read ? (
+            <dl className="facts">
+              <dt>Reading time (without the hero&apos;s name)</dt>
+              <dd>{fmt(s.readingSeconds)} s</dd>
+              <dt>Words per minute</dt>
+              <dd>{fmt(s.wpm, 0)}</dd>
+              <dt>Syllables per second</dt>
+              <dd>{fmt(s.syllablesPerSecond)}</dd>
+              <dt>Time in pauses over {SETTINGS.pauseSeconds} s</dt>
+              <dd>{s.pausedShare === null ? "–" : `${Math.round(s.pausedShare * 100)}%`}</dd>
+              <dt>Longest pause</dt>
+              <dd>{s.longestPause ? `${fmt(s.longestPause.seconds)} s, before “${s.longestPause.before}”` : "–"}</dd>
+            </dl>
+          ) : (
+            <p className="muted">Not read yet.</p>
+          )}
           {smooth !== null && (
-            <li>
-              The reading <b>{smooth ? "flowed" : "didn't flow yet"}</b>
-              <span className="muted small">
-                {" "}
-                (flows = at most {SETTINGS.smoothHardWordsPer100} slow words or stops before a word per 100 words, and at most{" "}
-                {Math.round(SETTINGS.smoothPausedShare * 100)}% of the time in pauses inside sentences)
-              </span>
-            </li>
+            <p className="muted small">
+              The reading {smooth ? "flowed" : "didn't flow yet"}: flowing means at most {SETTINGS.smoothHardWordsPer100}{" "}
+              slow words or stops before a word per 100 words, and at most {Math.round(SETTINGS.smoothPausedShare * 100)}% of
+              the time in pauses inside sentences.
+            </p>
           )}
           {run.reading && !run.reading.scribeHints.ok && (
-            <li className="error">Scribe failed: {run.reading.scribeHints.error}</li>
+            <p className="error">Scribe failed: {run.reading.scribeHints.error}</p>
           )}
-        </ul>
-      ) : (
-        <p className="muted">Not read yet.</p>
-      )}
+        </section>
+        <section className="card">
+          <h3>About this check</h3>
+          <p className="muted small">
+            Hero&apos;s name: {run.heroName}
+            {run.finishedAt ? "" : " · unfinished"}
+          </p>
+          <label className="note">
+            Note
+            <input
+              id={`note-${run.id}`}
+              defaultValue={run.note}
+              placeholder="e.g. PC mic, after school"
+              onChange={(e) => saveRun({ ...run, note: e.target.value })}
+            />
+          </label>
+          <div className="row gap">
+            {!run.finishedAt && <button onClick={onContinue}>Continue this reading check</button>}
+            <button
+              onClick={() => {
+                if (confirm("Delete this reading check from this browser?")) deleteRun(run.id);
+              }}
+            >
+              Delete this reading check
+            </button>
+          </div>
+        </section>
+      </div>
 
       {s.read && (
-        <>
-          <h3>Possible hard words</h3>
+        <section className="card">
+          <h3>Possible hard words from the reading</h3>
           {s.hardWords.length === 0 ? (
             <p className="muted">None found.</p>
           ) : (
@@ -707,61 +741,15 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
               ))}
             </ul>
           )}
-        </>
-      )}
-
-      <h3>Understanding: questions by voice</h3>
-      {run.voice ? (
-        <VoiceResults
-          voice={run.voice}
-          overallQuestions={b.spokenQuestions.length}
-          smooth={smooth}
-          onChange={(voice) => saveRun({ ...run, voice })}
-        />
-      ) : (
-        <p className="muted">Not asked{s.questionsAnswered ? " (the click questions were used)" : ""}.</p>
-      )}
-
-      {review && (
-        <>
-          <h3>What to work on</h3>
-          <p className="muted small">The hard words from the reading, revised with the answers to the questions.</p>
-          <WorkOn review={review} lang={b.language} />
-        </>
-      )}
-
-      {s.questionsAnswered > 0 && (
-        <>
-          <h3>Click questions</h3>
-          <ol className="run-questions">
-            {b.questions.map((q, qi) => {
-              const ans = run.answers[qi];
-              return (
-                <li key={qi}>
-                  <p lang={b.language}>{fillHero(q.question, run.heroName)}</p>
-                  <p className="muted small">
-                    {fillHero(q.english, run.heroName)} Right answer: <span lang={b.language}>{q.options[q.answer]}</span>{" "}
-                    ({q.optionsEnglish[q.answer]})
-                  </p>
-                  <p className="small">
-                    <b>
-                      {ans === null
-                        ? "Not answered"
-                        : ans.firstTryRight
-                          ? "Right on the first try"
-                          : `Right after ${ans.tries} tries`}
-                    </b>
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
-        </>
+          <p className="muted small">
+            Before the questions. {review ? "The list checked against the answers is under What to work on." : ""}
+          </p>
+        </section>
       )}
 
       {f && (
-        <>
-          <h3>The reading, paragraph by paragraph</h3>
+        <section className="card">
+          <h3>Paragraph by paragraph</h3>
           <TimelineLegend />
           <ol className="run-pages">
             {b.paragraphs.map((p, i) => (
@@ -772,43 +760,61 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
               </li>
             ))}
           </ol>
-        </>
+        </section>
       )}
-
-      <div className="row gap">
-        {!run.finishedAt && <button onClick={onContinue}>Continue this reading check</button>}
-        <button
-          onClick={() => {
-            if (confirm("Delete this reading check from this browser?")) deleteRun(run.id);
-          }}
-        >
-          Delete this reading check
-        </button>
-      </div>
-    </section>
+    </div>
   );
-}
 
-/** English for the parent, below the child's German screen. Hidden until the parent opens it. */
-function ParentEnglish({
-  show,
-  onToggle,
-  children,
-}: {
-  show: boolean;
-  onToggle: () => void;
-  children?: ReactNode;
-}) {
   return (
-    <section className="parent-english" aria-label="English for the parent">
-      <button onClick={onToggle} aria-expanded={show}>
-        {show ? "Hide English" : "Show English for me"}
-      </button>
-      {show && children && (
-        <div className="parent-english-text" lang="en">
-          {children}
+    <section className="feedback">
+      <div className="feedback-head">
+        <div>
+          <p className="muted small">
+            Reading check · {SEASON_LABEL[b.season]} v{run.version} · {new Date(run.createdAt).toLocaleString()}
+          </p>
+          <h2>
+            {run.reader ? `${run.reader} · ` : ""}
+            <span lang="de">{b.title}</span>
+          </h2>
         </div>
-      )}
+      </div>
+      <Feedback
+        idPrefix={`run-${run.id}`}
+        summary={profile ?? readingOnlyLine(smooth)}
+        tiles={resultTiles({
+          voice,
+          hardSpotsPlanned: run.voice?.hardSpots.length ?? 0,
+          wpm: s.wpm,
+          syllablesPerSecond: s.syllablesPerSecond,
+          smooth,
+          finished: s.read ? (s.analysis?.finished ?? null) : null,
+          heardPercent: s.analysis?.scribeHints?.percent ?? null,
+        })}
+        before={
+          !run.voice && s.questionsAnswered === 0 && s.read ? (
+            <p className="muted">The spoken questions weren&apos;t asked. Use Continue this reading check under Reading.</p>
+          ) : undefined
+        }
+        review={review}
+        lang={b.language}
+        answers={
+          run.voice || clickQuestions ? (
+            <>
+              {run.voice && (
+                <VoiceAnswers
+                  voice={run.voice}
+                  overallQuestions={b.spokenQuestions.length}
+                  onChange={(v) => saveRun({ ...run, voice: v })}
+                />
+              )}
+              {clickQuestions}
+            </>
+          ) : null
+        }
+        answersCount={(run.voice?.answers.length ?? 0) + s.questionsAnswered}
+        reading={reading}
+        readingBadge={s.wpm ? `${Math.round(s.wpm)} wpm` : undefined}
+      />
     </section>
   );
 }

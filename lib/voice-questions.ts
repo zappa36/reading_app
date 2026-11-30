@@ -190,6 +190,7 @@ export type VoiceSummary = {
   overallScore: number | null; // 0–1: right = 1, partly = 0.5
   understanding: "understood" | "partly" | "not_yet" | null;
   spotsAnswered: number; // questions about the hard spots
+  spotsRight: number;
   spotScore: number | null;
   notAnswered: number; // questions planned but not answered (the conversation ended early)
   wordMeaning: Map<string, VoiceAnswerResult>; // normalised word → result
@@ -218,6 +219,7 @@ export function summariseVoice(v: VoiceResult, settings: Settings, overallQuesti
     understanding:
       score === null ? null : score >= settings.understoodShare ? "understood" : score >= 0.4 ? "partly" : "not_yet",
     spotsAnswered: spots.length,
+    spotsRight: spots.filter((a) => a.result === "right").length,
     spotScore: scoreOf(spots),
     notAnswered: Math.max(0, planned - v.answers.length),
     wordMeaning,
@@ -259,17 +261,36 @@ export function readingWasSmooth(
   return per100 <= settings.smoothHardWordsPer100 && (pausedShare ?? 0) <= settings.smoothPausedShare;
 }
 
-/** One line for the parent combining how the reading flowed and what was understood. */
-export function readingProfile(smooth: boolean, understanding: VoiceSummary["understanding"]): string | null {
+/**
+ * One line for the parent combining how the reading flowed and what was
+ * understood. `spotScore` (the hard-place questions) adds "but not the hard
+ * places" when the story was understood overall but the hard places weren't.
+ */
+export function readingProfile(
+  smooth: boolean,
+  understanding: VoiceSummary["understanding"],
+  spotScore: number | null = null,
+): string | null {
   if (understanding === null) return null;
-  if (smooth) {
-    if (understanding === "understood") return "Read fluently and understood the story.";
-    if (understanding === "partly") return "Read fluently but understood only part of the story.";
+  if (smooth && understanding === "not_yet") {
     return "Read fluently but didn't understand the story: reading the words went well, the meaning didn't.";
   }
-  if (understanding === "understood") return "Found the reading hard but understood the story.";
-  if (understanding === "partly") return "Found the reading hard and understood only part of the story.";
-  return "Found both the reading and the meaning hard.";
+  const reading = smooth ? "Read fluently." : "Found the reading hard.";
+  const meaning =
+    understanding === "understood"
+      ? spotScore !== null && spotScore < 0.5
+        ? "Understood the story overall, but not the hard places."
+        : "Understood the story."
+      : understanding === "partly"
+        ? "Understood only part of the story."
+        : "Didn't understand the story yet.";
+  return `${reading} ${meaning}`;
+}
+
+/** A line about the reading alone, before the questions have been answered. */
+export function readingOnlyLine(smooth: boolean | null): string | null {
+  if (smooth === null) return null;
+  return smooth ? "The reading flowed." : "The reading didn't flow yet.";
 }
 
 /** Adds an answer, replacing an earlier one for the same question (e.g. before a follow-up). */

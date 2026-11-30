@@ -110,7 +110,12 @@ test("readingProfile combines reading flow and understanding", () => {
   assert.equal(readingWasSmooth(54, [1, 2, 3, 4, 5, 6].map(unclear), 0.1, SETTINGS), true); // only unclear to Scribe
   assert.equal(readingWasSmooth(54, [slow(1)], 0.3, SETTINGS), false); // 30% of the time in pauses
   assert.match(readingProfile(true, "not_yet")!, /Read fluently but didn't understand/);
-  assert.equal(readingProfile(false, "understood"), "Found the reading hard but understood the story.");
+  assert.equal(readingProfile(false, "understood"), "Found the reading hard. Understood the story.");
+  assert.equal(
+    readingProfile(false, "understood", 0),
+    "Found the reading hard. Understood the story overall, but not the hard places.",
+  );
+  assert.equal(readingProfile(true, "partly", 1), "Read fluently. Understood only part of the story.");
   assert.equal(readingProfile(true, null), null);
 });
 

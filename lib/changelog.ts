@@ -10,6 +10,19 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-11-30T16:37:28Z",
+    title: "New look: child screens and a feedback page with tabs",
+    details: [
+      "The app now looks like the designs in Claude Design, on phones and computers.",
+      "Child screens: the story in a large, calm card with easier-to-read letters, and one big German button per step: \u201cVorlesen\u201d, \u201cStopp\u201d, \u201cWeiter zu den Fragen\u201d, \u201cFragen starten\u201d, \u201cFertig\u201d. While recording, the card turns light red and shows a sound bar and a timer.",
+      "Reading check: a step bar at the top shows Lesen \u2192 Fragen \u2192 Fertig. \u201cShow English\u201d and \u201cStop the reading check\u201d moved to a \u201cFor grown-ups\u201d area in the top bar, away from the child's buttons.",
+      "The voice buddy has a face: blue with an open mouth while it talks (\u201cHör gut zu \u2026\u201d), green with a microphone while it listens (\u201cJetzt bist du dran!\u201d). Dots show which question it's on. At the end: three stars and \u201cSuper gemacht!\u201d.",
+      "Results for grown-ups have four tabs: Overview (summary, four result tiles, what went well, next steps), What to work on, Answers and Reading (timings, hard words, playback, words heard).",
+      "The summary line now also says when the story was understood overall but the hard places weren't.",
+      "The app's name in the top bar is a working name, \u201cLesebuddy\u201d, until you choose one.",
+    ],
+  },
+  {
     time: "2026-11-30T13:04:00Z",
     title: "After the questions: what to work on",
     details: [

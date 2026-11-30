@@ -27,6 +27,17 @@ the Reading check the Record / Stop button stays at the bottom of the screen whi
 - iPhones record in a different audio format (mp4) from Chrome (webm); the app handles both,
   but it has only been tested in Chrome so far.
 
+## The look
+
+The child's screens show only the story and one big German button per step (Vorlesen, Stopp,
+Fragen starten, Fertig), with a step bar (Lesen → Fragen → Fertig) and a friendly buddy face
+that is blue while it talks and green while it listens. The grown-ups' controls (Show English,
+Stop the reading check) sit in the top bar. The results for grown-ups have four tabs:
+**Overview** (a one-line summary, four result tiles, what went well, next steps), **What to work
+on**, **Answers** and **Reading** (word timings, hard words, playback). Fonts: Lexend for reading,
+Fredoka for headings; both are served from the site itself, not from Google. The designs are on
+a Claude Design canvas (private to the owner).
+
 ## What the page does
 
 She reads a short story (Mia the little unicorn, six sentences) aloud in one go, then a voice
