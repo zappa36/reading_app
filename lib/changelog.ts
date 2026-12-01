@@ -10,6 +10,13 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T16:59:19Z",
+    title: "Story map: the landscape is drawn (not shown yet)",
+    details: [
+      "The illustrated map for the story is built: meadow, forest, waterfall, rope bridge, cave, snowy mountain and the big tree, with the 7 stops and Flocke at today's stop. It appears on the Speech test page in the next step; the app looks the same for now.",
+    ],
+  },
+  {
     time: "2026-12-01T16:42:58Z",
     title: "Behind the scenes: Reading check screens made reusable",
     details: [
