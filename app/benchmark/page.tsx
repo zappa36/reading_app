@@ -4,8 +4,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   BENCHMARKS,
   fillHero,
+  clickQuestionsIn,
   paragraphRanges,
+  paragraphsIn,
   passageText,
+  runLanguage,
+  spokenQuestionsIn,
   seasonFor,
   summariseRun,
   type Benchmark,
@@ -15,7 +19,7 @@ import { deleteRun, getRuns, getServerRuns, saveRun, subscribeRuns } from "@/lib
 import { getAttempts, getServerAttempts, subscribe as subscribeAttempts } from "@/lib/attempts";
 import { describeHardWord, keytermsFor, toCsv, type Attempt, type HardWord } from "@/lib/compare";
 import { startRecording, type Recording } from "@/lib/recorder";
-import { LANGUAGES, SETTINGS } from "@/lib/sentences";
+import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import { transcribe } from "@/lib/transcribe-client";
 import {
   describeVoiceAnswers,
@@ -62,7 +66,7 @@ function understandingOf(run: BenchmarkRun, b: Benchmark | undefined) {
   const review =
     run.voice && b
       ? reviewAfterQuestions({
-          text: passageText(b, run.heroName),
+          text: passageText(b, run.heroName, runLanguage(run)),
           hardWords: s.hardWords,
           names: [run.heroName],
           voice: run.voice,
@@ -75,6 +79,39 @@ function understandingOf(run: BenchmarkRun, b: Benchmark | undefined) {
   return { s, smooth, voice, profile, review };
 }
 const UNDERSTOOD_SHORT = { understood: "yes", partly: "partly", not_yet: "not yet" } as const;
+
+// What the child sees, in the language of the reading.
+const CHILD: Record<Language, {
+  steps: string[];
+  next: string;
+  questions: string;
+  right: string;
+  lookAgain: string;
+  wellDone: string;
+  allDone: string;
+  done: string;
+}> = {
+  de: {
+    steps: ["Lesen", "Fragen", "Fertig"],
+    next: "Weiter zu den Fragen →",
+    questions: "Fragen",
+    right: "Richtig!",
+    lookAgain: "Schau noch einmal!",
+    wellDone: "Super gemacht!",
+    allDone: "Du hast die Geschichte gelesen und alle Fragen beantwortet.",
+    done: "Fertig",
+  },
+  en: {
+    steps: ["Read", "Questions", "Done"],
+    next: "On to the questions →",
+    questions: "Questions",
+    right: "Right!",
+    lookAgain: "Look again!",
+    wellDone: "Well done!",
+    allDone: "You read the story and answered all the questions.",
+    done: "Done",
+  },
+};
 
 /** Which paragraph (1-based) a word in the passage belongs to. */
 function paragraphOf(index: number, ranges: { start: number; end: number }[]): number {
@@ -94,6 +131,8 @@ export default function ReadingCheckPage() {
   const [view, setView] = useState<View>("setup");
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [heroName, setHeroName] = useState("Luna");
+  // German is the real reading check; English lets a parent try it.
+  const [language, setLanguage] = useState<Language>("de");
   const [note, setNote] = useState("");
   // The reader box starts with the last reader's name (here or on the speech test), until it's changed.
   const [readerInput, setReaderInput] = useState<string | null>(null);
@@ -126,6 +165,8 @@ export default function ReadingCheckPage() {
   const chosen = BENCHMARKS.find((b) => b.id === pickedId) ?? seasonal;
   const run = runs.find((r) => r.id === activeRunId) ?? null;
   const bench = run ? benchmarkOf(run) : undefined;
+  const lang: Language = run ? runLanguage(run) : language;
+  const say = CHILD[lang];
 
   function startRun() {
     const newRun: BenchmarkRun = {
@@ -136,6 +177,7 @@ export default function ReadingCheckPage() {
       reader: reader.trim(),
       heroName: heroOf(heroName),
       note,
+      language,
       reading: null,
       answers: chosen.questions.map(() => null),
       finishedAt: null,
@@ -164,7 +206,7 @@ export default function ReadingCheckPage() {
           setLevel(lvl);
           setElapsed(secs);
         },
-        LANGUAGES[bench.language].browserLang,
+        LANGUAGES[lang].browserLang,
         { browserRecognition: false },
       );
     } catch {
@@ -184,15 +226,15 @@ export default function ReadingCheckPage() {
     setLevel(0);
 
     const result = await rec.stop();
-    const text = passageText(bench, run.heroName);
+    const text = passageText(bench, run.heroName, lang);
     const [scribeHints, scribePlain] = await Promise.all([
-      transcribe(result.audio, keytermsFor(text), bench.language),
-      transcribe(result.audio, [], bench.language),
+      transcribe(result.audio, keytermsFor(text), lang),
+      transcribe(result.audio, [], lang),
     ]);
     const attempt: Attempt = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
-      language: bench.language,
+      language: lang,
       sentenceIndex: 0,
       sentence: text,
       note: "",
@@ -244,7 +286,7 @@ export default function ReadingCheckPage() {
 
   function exportCsv() {
     const header = [
-      "reading", "date", "reader", "text", "version", "hero_name", "note", "finished", "read",
+      "reading", "date", "reader", "text", "version", "language", "hero_name", "note", "finished", "read",
       "reading_s_without_hero", "words", "syllables", "wpm", "syllables_per_s", "paused_pct",
       "longest_pause_s", "longest_pause_before", "possible_hard_words",
       "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
@@ -254,11 +296,11 @@ export default function ReadingCheckPage() {
     const rows = shown.map((r) => {
       const b = benchmarkOf(r);
       const { s, voice, profile, review } = understandingOf(r, b);
-      const ranges = b ? paragraphRanges(b, r.heroName) : [];
+      const ranges = b ? paragraphRanges(b, r.heroName, runLanguage(r)) : [];
       return [
         runs.indexOf(r) + 1, new Date(r.createdAt).toLocaleString(), r.reader ?? "",
         b ? `${SEASON_LABEL[b.season]}: ${b.title}` : r.benchmarkId,
-        r.version, r.heroName, r.note, r.finishedAt ? "yes" : "no", s.read ? "yes" : "no",
+        r.version, runLanguage(r), r.heroName, r.note, r.finishedAt ? "yes" : "no", s.read ? "yes" : "no",
         fmt(s.readingSeconds), s.words, s.syllables, fmt(s.wpm, 0), fmt(s.syllablesPerSecond),
         s.pausedShare === null ? "" : Math.round(s.pausedShare * 100),
         fmt(s.longestPause?.seconds), s.longestPause?.before ?? "",
@@ -284,14 +326,15 @@ export default function ReadingCheckPage() {
 
   // ---------- Child-facing views: reading and questions ----------
 
-  const STEPS = ["Lesen", "Fragen", "Fertig"];
   // The grown-ups' controls sit in the top bar, away from the child's buttons.
   const grownUps = (
     <div className="grownups" role="group" aria-label="For grown-ups" lang="en">
       <span className="muted">For grown-ups:</span>
-      <button onClick={() => setShowEnglish(!showEnglish)} aria-pressed={showEnglish}>
-        {showEnglish ? "Hide English" : "Show English"}
-      </button>
+      {lang !== "en" && (
+        <button onClick={() => setShowEnglish(!showEnglish)} aria-pressed={showEnglish}>
+          {showEnglish ? "Hide English" : "Show English"}
+        </button>
+      )}
       <button onClick={leaveRun} disabled={phase === "checking"}>
         Stop the reading check
       </button>
@@ -302,26 +345,26 @@ export default function ReadingCheckPage() {
     const read = run.reading !== null;
     return (
       <>
-        <TopBar middle={<Steps steps={STEPS} current={0} />}>{grownUps}</TopBar>
+        <TopBar middle={<Steps steps={say.steps} current={0} lang={lang} />}>{grownUps}</TopBar>
         <main className="child">
           <section className={`story-card${phase === "recording" ? " recording" : ""}`}>
-            <div className="passage" lang={bench.language}>
-              {bench.paragraphs.map((p, i) => (
-                <p key={i}>{fillHero(p.text, run.heroName)}</p>
+            <div className="passage" lang={lang}>
+              {paragraphsIn(bench, lang).map((p, i) => (
+                <p key={i}>{fillHero(p, run.heroName)}</p>
               ))}
             </div>
             <RecordBar
               phase={phase}
               level={level}
               elapsed={elapsed}
-              lang={bench.language}
+              lang={lang}
               onStart={startReading}
               onStop={stopReading}
               error={error}
             >
               {read && phase === "idle" ? (
-                <button className="record" onClick={() => setView("questions")} lang="de">
-                  Weiter zu den Fragen →
+                <button className="record" onClick={() => setView("questions")} lang={lang}>
+                  {say.next}
                 </button>
               ) : undefined}
             </RecordBar>
@@ -333,7 +376,7 @@ export default function ReadingCheckPage() {
               </button>
             </p>
           )}
-          {showEnglish && (
+          {showEnglish && lang !== "en" && (
             <section className="parent-english-text" lang="en" aria-label="English for the grown-up">
               {bench.paragraphs.map((p, i) => (
                 <p key={i}>{fillHero(p.english, run.heroName)}</p>
@@ -346,30 +389,30 @@ export default function ReadingCheckPage() {
   }
 
   if (view === "questions" && run && bench && askBy === "voice") {
-    const text = passageText(bench, run.heroName);
+    const text = passageText(bench, run.heroName, lang);
     return (
       <>
-        <TopBar middle={<Steps steps={STEPS} current={run.voice ? 2 : 1} />}>{grownUps}</TopBar>
+        <TopBar middle={<Steps steps={say.steps} current={run.voice ? 2 : 1} lang={lang} />}>{grownUps}</TopBar>
         <main className="child">
           {run.voice ? (
             <section className="card done-card">
               <Stars />
-              <h1 lang="de">Super gemacht!</h1>
-              <p className="voice-sub" lang="de">
-                Du hast die Geschichte gelesen und alle Fragen beantwortet.
+              <h1 lang={lang}>{say.wellDone}</h1>
+              <p className="voice-sub" lang={lang}>
+                {say.allDone}
               </p>
-              <button className="record" onClick={finishRun} lang="de">
-                Fertig
+              <button className="record" onClick={finishRun} lang={lang}>
+                {say.done}
               </button>
               <p className="muted small" lang="en">
-                For grown-ups: all questions are done. Press Fertig to see the results.
+                For grown-ups: all questions are done. Press {say.done} to see the results.
               </p>
             </section>
           ) : (
             <VoiceQuestions
-              language={bench.language}
+              language={lang}
               story={text}
-              questions={bench.spokenQuestions}
+              questions={spokenQuestionsIn(bench, lang)}
               hardSpots={pickHardSpots(text, summariseRun(run, SETTINGS).hardWords, 3, [run.heroName])}
               onDone={(voice) => saveVoice(run.id, voice)}
               footer={
@@ -386,23 +429,25 @@ export default function ReadingCheckPage() {
 
   if (view === "questions" && run && bench) {
     const allSolved = run.answers.every((a) => a !== null);
+    const shownQuestions = clickQuestionsIn(bench, lang);
     return (
       <>
-        <TopBar middle={<Steps steps={STEPS} current={1} />}>{grownUps}</TopBar>
+        <TopBar middle={<Steps steps={say.steps} current={1} lang={lang} />}>{grownUps}</TopBar>
         <main className="child">
           <section className="card">
-            <h1 lang="de">Fragen</h1>
-            <ol className="quiz" lang={bench.language}>
-              {bench.questions.map((q, qi) => {
+            <h1 lang={lang}>{say.questions}</h1>
+            <ol className="quiz" lang={lang}>
+              {shownQuestions.map((q, qi) => {
+                const original = bench.questions[qi];
                 const tries = picked[qi] ?? [];
                 const solved = run.answers[qi] !== null;
                 const lastWrong = !solved && tries.length > 0;
                 return (
                   <li key={qi}>
                     <p className="quiz-q">{fillHero(q.question, run.heroName)}</p>
-                    {showEnglish && (
+                    {showEnglish && lang !== "en" && (
                       <p className="quiz-en" lang="en">
-                        {fillHero(q.english, run.heroName)}
+                        {fillHero(original.english, run.heroName)}
                       </p>
                     )}
                     <div className="quiz-options">
@@ -421,21 +466,21 @@ export default function ReadingCheckPage() {
                         );
                       })}
                     </div>
-                    {showEnglish && (
+                    {showEnglish && lang !== "en" && (
                       <p className="quiz-en" lang="en">
-                        {q.optionsEnglish.join(" · ")}
+                        {original.optionsEnglish.join(" · ")}
                       </p>
                     )}
-                    <p className="quiz-feedback" aria-live="polite">
-                      {solved ? "Richtig!" : lastWrong ? "Schau noch einmal!" : " "}
+                    <p className="quiz-feedback" aria-live="polite" lang={lang}>
+                      {solved ? say.right : lastWrong ? say.lookAgain : " "}
                     </p>
                   </li>
                 );
               })}
             </ol>
             <div className="row gap">
-              <button className="record" onClick={finishRun} disabled={!allSolved} lang="de">
-                Fertig
+              <button className="record" onClick={finishRun} disabled={!allSolved} lang={lang}>
+                {say.done}
               </button>
             </div>
           </section>
@@ -495,6 +540,22 @@ export default function ReadingCheckPage() {
             ))}
           </select>
         </label>
+        <div className="setup-lang">
+          <span>Language</span>
+          <div className="langs" role="group" aria-label="Language">
+            {(Object.keys(LANGUAGES) as Language[]).map((l) => (
+              <button key={l} className={l === language ? "on" : ""} aria-pressed={l === language} onClick={() => setLanguage(l)}>
+                {LANGUAGES[l].label}
+              </button>
+            ))}
+          </div>
+          {language === "en" && (
+            <p className="muted small">
+              English is for trying the reading check yourself: the child reads the English version and the buddy asks in
+              English. Her real reading checks are in Deutsch, and only those are compared over time.
+            </p>
+          )}
+        </div>
         <label>
           Hero&apos;s name in the story
           <input id="hero" value={heroName} onChange={(e) => setHeroName(e.target.value)} maxLength={20} />
@@ -503,14 +564,17 @@ export default function ReadingCheckPage() {
           Note
           <input id="run-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. PC mic, after school" />
         </label>
-        <details className="preview">
-          <summary>Read the text in English first</summary>
-          <EnglishCopy benchmark={chosen} hero={heroOf(heroName)} />
-        </details>
+        {language === "de" && (
+          <details className="preview">
+            <summary>Read the text in English first</summary>
+            <EnglishCopy benchmark={chosen} hero={heroOf(heroName)} />
+          </details>
+        )}
         <p className="muted small">
           The child reads the whole text in one recording (up to {SETTINGS.benchmarkMaxRecordingSeconds / 60}{" "}
-          minutes). While they read, a <b>Show English for me</b> button lets you follow along. It starts
-          hidden each time, because a child who knows English could use it to understand the German.
+          minutes).
+          {language === "de" &&
+            " While they read, a Show English button lets you follow along. It starts hidden each time, because a child who knows English could use it to understand the German."}
         </p>
         <p className="muted small">
           Use the same hero name every time. It&apos;s left out of the timing. The texts are draft v
@@ -581,6 +645,7 @@ export default function ReadingCheckPage() {
                       <td>{new Date(r.createdAt).toLocaleDateString()}</td>
                       <td>
                         {b ? `${SEASON_LABEL[b.season]} v${r.version}` : r.benchmarkId}
+                        {runLanguage(r) === "en" && " · English"}
                         {!r.finishedAt && <span className="muted"> · unfinished</span>}
                       </td>
                       <td>{fmt(s.readingSeconds)}</td>
@@ -630,9 +695,11 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
   const b = benchmarkOf(run);
   const { s, smooth, voice, profile, review } = understandingOf(run, b);
   if (!b) return null;
-  const ranges = paragraphRanges(b, run.heroName);
+  const lang = runLanguage(run);
+  const ranges = paragraphRanges(b, run.heroName, lang);
   const f = s.analysis?.fluency ?? null;
-  const text = passageText(b, run.heroName);
+  const text = passageText(b, run.heroName, lang);
+  const readParagraphs = paragraphsIn(b, lang);
   const hardPlaces = run.voice
     ? hardPlaceResults(text, run.voice)
     : s.read
@@ -648,10 +715,11 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
             const ans = run.answers[qi];
             return (
               <li key={qi}>
-                <p lang={b.language}>{fillHero(q.question, run.heroName)}</p>
+                <p lang={lang}>{fillHero(lang === "en" ? q.english : q.question, run.heroName)}</p>
                 <p className="muted small">
-                  {fillHero(q.english, run.heroName)} Right answer: <span lang={b.language}>{q.options[q.answer]}</span>{" "}
-                  ({q.optionsEnglish[q.answer]})
+                  {lang === "en" ? "" : `${fillHero(q.english, run.heroName)} `}Right answer:{" "}
+                  <span lang={lang}>{lang === "en" ? q.optionsEnglish[q.answer] : q.options[q.answer]}</span>
+                  {lang === "en" ? "" : ` (${q.optionsEnglish[q.answer]})`}
                 </p>
                 <p className="small">
                   <b>
@@ -735,7 +803,7 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
           {s.hardWords.length === 0 ? (
             <p className="muted">None found.</p>
           ) : (
-            <ul className="hard-list" lang={b.language}>
+            <ul className="hard-list" lang={lang}>
               {s.hardWords.map((h, i) => (
                 <li key={i}>
                   <b>{h.word}</b>{" "}
@@ -760,9 +828,9 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
           <ol className="run-pages">
             {b.paragraphs.map((p, i) => (
               <li key={i}>
-                <p lang={b.language}>{fillHero(p.text, run.heroName)}</p>
-                <p className="muted small">{fillHero(p.english, run.heroName)}</p>
-                <Timeline fluency={f} hardWords={s.hardWords} lang={b.language} range={ranges[i]} />
+                <p lang={lang}>{fillHero(readParagraphs[i], run.heroName)}</p>
+                {lang !== "en" && <p className="muted small">{fillHero(p.english, run.heroName)}</p>}
+                <Timeline fluency={f} hardWords={s.hardWords} lang={lang} range={ranges[i]} />
               </li>
             ))}
           </ol>
@@ -781,6 +849,7 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
           <h2>
             {run.reader ? `${run.reader} · ` : ""}
             <span lang="de">{b.title}</span>
+            {lang === "en" && " (English)"}
           </h2>
         </div>
       </div>
@@ -802,7 +871,7 @@ function RunResults({ run, onContinue }: { run: BenchmarkRun; onContinue: () => 
           ) : undefined
         }
         review={review}
-        lang={b.language}
+        lang={lang}
         answers={
           run.voice || clickQuestions ? (
             <>

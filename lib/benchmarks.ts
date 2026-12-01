@@ -28,7 +28,7 @@ export type Benchmark = {
   paragraphs: { text: string; english: string }[];
   questions: { question: string; english: string; options: string[]; optionsEnglish: string[]; answer: number }[];
   // Asked by voice after reading; `expected` says what a right answer must contain.
-  spokenQuestions: { question: string; expected: string }[];
+  spokenQuestions: { question: string; english: string; expected: string }[];
 };
 
 export const HERO_SLOT = "{hero}";
@@ -65,10 +65,12 @@ export const BENCHMARKS: Benchmark[] = [
     spokenQuestions: [
       {
         question: "Erzähl mir kurz: Was passiert in der Geschichte?",
+        english: "Tell me briefly: what happens in the story?",
         expected: "A little hedgehog looks out of a pile of leaves; it needs a warm house for the winter because the nights are cold; the hero puts branches and leaves together into a warm house, so it can sleep until spring.",
       },
       {
         question: "Warum sucht der Igel ein Haus?",
+        english: "Why is the hedgehog looking for a house?",
         expected: "Because it is (already very) cold at night / for the winter.",
       },
     ],
@@ -126,10 +128,12 @@ export const BENCHMARKS: Benchmark[] = [
     spokenQuestions: [
       {
         question: "Erzähl mir kurz: Was passiert in der Geschichte?",
+        english: "Tell me briefly: what happens in the story?",
         expected: "A little bird on the fence is cold and hungry because it can't find food under the snow; the hero brings seeds and water; the bird eats and sings a happy song.",
       },
       {
         question: "Warum findet der Vogel kein Futter?",
+        english: "Why can't the bird find any food?",
         expected: "Because the ground under the snow is hard and cold (the food is under the snow).",
       },
     ],
@@ -187,10 +191,12 @@ export const BENCHMARKS: Benchmark[] = [
     spokenQuestions: [
       {
         question: "Erzähl mir kurz: Was passiert in der Geschichte?",
+        english: "Tell me briefly: what happens in the story?",
         expected: "A little duck sits in the tall grass looking for its mum; the other ducks are already on the pond; it can't find the way because the grass is so tall; the hero makes a path, and the duck gets back to its mum.",
       },
       {
         question: "Warum findet die kleine Ente den Weg nicht?",
+        english: "Why can't the little duck find the way?",
         expected: "Because the grass is so tall.",
       },
     ],
@@ -240,22 +246,52 @@ export type BenchmarkRun = {
   reader?: string; // who read it (first name or nickname)
   heroName: string;
   note: string;
+  language?: Language; // what was read: German (the benchmark) or English (for parents to try); missing = German
   reading: Attempt | null; // the whole passage, one recording
   answers: ({ firstTryRight: boolean; tries: number } | null)[]; // the click questions
   voice?: VoiceResult; // the spoken questions, if asked
   finishedAt: string | null;
 };
 
+export function runLanguage(run: BenchmarkRun): Language {
+  return run.language ?? "de";
+}
+
+/** The paragraphs as read: the benchmark's own text, or its English version. */
+export function paragraphsIn(b: Benchmark, language: Language): string[] {
+  return b.paragraphs.map((p) => (language === b.language ? p.text : p.english));
+}
+
+/** The spoken questions in the language of the reading. */
+export function spokenQuestionsIn(b: Benchmark, language: Language): { question: string; expected: string }[] {
+  return b.spokenQuestions.map((q) => ({ question: language === b.language ? q.question : q.english, expected: q.expected }));
+}
+
+/** The click questions in the language of the reading (the right answer stays at the same place). */
+export function clickQuestionsIn(b: Benchmark, language: Language): { question: string; options: string[]; answer: number }[] {
+  return b.questions.map((q) =>
+    language === b.language
+      ? { question: q.question, options: q.options, answer: q.answer }
+      : { question: q.english, options: q.optionsEnglish, answer: q.answer },
+  );
+}
+
 /** The passage as one text (for Scribe and the analysis), with the hero's name filled in. */
-export function passageText(b: Benchmark, hero: string): string {
-  return b.paragraphs.map((p) => fillHero(p.text, hero)).join(" ");
+export function passageText(b: Benchmark, hero: string, language: Language = b.language): string {
+  return paragraphsIn(b, language)
+    .map((p) => fillHero(p, hero))
+    .join(" ");
 }
 
 /** Where each paragraph starts and ends in the word timeline, for drawing one row per paragraph. */
-export function paragraphRanges(b: Benchmark, hero: string): { start: number; end: number }[] {
+export function paragraphRanges(
+  b: Benchmark,
+  hero: string,
+  language: Language = b.language,
+): { start: number; end: number }[] {
   let start = 0;
-  return b.paragraphs.map((p) => {
-    const end = start + wordCount(fillHero(p.text, hero));
+  return paragraphsIn(b, language).map((p) => {
+    const end = start + wordCount(fillHero(p, hero));
     const range = { start, end };
     start = end;
     return range;

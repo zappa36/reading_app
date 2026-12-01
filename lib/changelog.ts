@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T14:09:08Z",
+    title: "Reading check in English",
+    details: [
+      "The Reading check has a Deutsch / English switch when you start. In English you read the English version of the text, the buddy asks its questions in English, and the click questions and buttons are in English (Read aloud, Stop, On to the questions, Done).",
+      "It's meant for you to try the reading check yourself. Her real checks stay in Deutsch, and only those are compared over time.",
+      "English readings are marked \u201cEnglish\u201d in the list, on the results and in the CSV (new \u201clanguage\u201d column).",
+    ],
+  },
+  {
     time: "2026-11-30T16:56:56Z",
     title: "Easier word questions, and a clickable Hard places tile",
     details: [

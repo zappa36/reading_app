@@ -184,7 +184,7 @@ Compare her with herself: a baseline from her first week, then one fair check a 
   - Once a text has been read by any child it never changes; a correction becomes a new version, so old and new readings are never mixed.
   - The three texts of a set follow the same pattern and are measured so they are equally hard (words, sentences, words per sentence, syllables per word). Each has exactly one longer sentence with *weil*, and that sentence holds the answer to the "why" question.
   - **Drafts:** year 2, German as a partner language, in [`content/benchmarks/year-2.md`](content/benchmarks/year-2.md) (v0.1, waiting for her teacher's check).
-- **Until the real app exists:** benchmark readings are done on the test site's Reading check page: the whole text in one recording, then the spoken questions (or the click questions), with the results and a CSV export for parents.
+- **Until the real app exists:** benchmark readings are done on the test site's Reading check page: the whole text in one recording, then the spoken questions (or the click questions), with the results and a CSV export for parents. An English version of each text lets parents who don't read German try it; English readings are marked as such and never compared with the German ones.
 - **In the parent view:** one line per measure, month by month, starting from the baseline.
 - **She only sees stars,** never her speed or scores, so reading never feels like a test.
 - **Second opinion:** ask her teacher at parent-teacher meetings whether they notice the same change.

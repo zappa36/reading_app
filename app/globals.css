@@ -1117,6 +1117,17 @@ code {
   width: 100%;
   min-width: 0;
 }
+.setup-lang {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.setup-lang > span {
+  font-weight: 600;
+}
+.setup-lang p {
+  margin: 0;
+}
 .setup .record {
   font-size: 1.3rem;
   min-height: 52px;

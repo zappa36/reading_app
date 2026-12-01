@@ -130,9 +130,9 @@ export function Brand() {
 }
 
 /** The steps the child goes through, e.g. Lesen → Fragen → Fertig. */
-export function Steps({ steps, current }: { steps: string[]; current: number }) {
+export function Steps({ steps, current, lang = "de" }: { steps: string[]; current: number; lang?: "de" | "en" }) {
   return (
-    <ol className="steps" aria-label="Schritte" lang="de">
+    <ol className="steps" aria-label={lang === "de" ? "Schritte" : "Steps"} lang={lang}>
       {steps.map((s, i) => (
         <li key={s} className={i < current ? "done" : i === current ? "now" : ""} aria-current={i === current ? "step" : undefined}>
           <span className="step-no">{i < current ? <CheckIcon size={14} /> : i + 1}</span>

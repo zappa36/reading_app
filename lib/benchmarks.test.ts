@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   BENCHMARKS,
+  clickQuestionsIn,
   paragraphRanges,
+  runLanguage,
+  spokenQuestionsIn,
   passageText,
   seasonFor,
   summariseRun,
@@ -116,4 +119,23 @@ test("summariseRun leaves the hero's name out of the timing and counts first-try
   assert.ok(!s.hardWords.some((h) => h.word === "Luna"), "the hero's name is never a hard word");
   assert.equal(s.questionsAnswered, 2);
   assert.equal(s.questionsRightFirstTry, 1);
+});
+
+test("every reading check also works in English: text, hero slots and questions", () => {
+  for (const b of BENCHMARKS) {
+    assert.equal(b.paragraphs.map((p) => p.english).join(" ").split("{hero}").length - 1, 2, `${b.id}: English hero slots`);
+    for (const q of b.spokenQuestions) assert.ok(q.english, `${b.id}: English spoken question`);
+  }
+  const b = BENCHMARKS[0];
+  const text = passageText(b, "Luna", "en");
+  assert.ok(text.startsWith("It is autumn.") && text.includes("Luna") && !text.includes("{hero}"));
+  const ranges = paragraphRanges(b, "Luna", "en");
+  assert.equal(ranges.length, 4);
+  assert.equal(ranges[3].end, text.split(/\s+/).length);
+  assert.equal(spokenQuestionsIn(b, "en")[1].question, "Why is the hedgehog looking for a house?");
+  assert.equal(spokenQuestionsIn(b, "de")[1].question, "Warum sucht der Igel ein Haus?");
+  const click = clickQuestionsIn(b, "en")[0];
+  assert.equal(click.options[click.answer], b.questions[0].optionsEnglish[b.questions[0].answer]);
+  // Readings saved before the language choice existed were German.
+  assert.equal(runLanguage({ language: undefined } as unknown as BenchmarkRun), "de");
 });

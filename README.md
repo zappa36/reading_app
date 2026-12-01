@@ -120,6 +120,9 @@ The **Reading check** page (`/benchmark`, linked at the top) is for the benchmar
 texts she reads once a season, so her fluency can be compared fairly over time.
 
 - Choose the text (this season's is picked for you), type her hero's name and press **Start**.
+- **Deutsch / English:** English lets you try the reading check yourself: you read the English
+  version of the text, the buddy asks in English, and the click questions are in English. Her real
+  checks are in Deutsch; English readings are marked "English" in the table and the CSV.
   Use the same hero name every time; it's left out of the timing.
 - She reads the whole text in one go (Record, then Stop; up to 4 minutes), then the voice buddy
   asks her questions about it. If voice doesn't work (no microphone, a noisy room), **Use the
