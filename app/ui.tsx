@@ -146,7 +146,7 @@ export function Steps({ steps, current, lang = "de" }: { steps: string[]; curren
 export function TopBar({ middle, children }: { middle?: ReactNode; children?: ReactNode }) {
   return (
     <header className="topbar">
-      <Link href="/" className="brand-link" aria-label="Lesebuddy: Speech test">
+      <Link href="/" className="brand-link" aria-label="Lesebuddy: Story map">
         <Brand />
       </Link>
       {middle}
@@ -155,9 +155,9 @@ export function TopBar({ middle, children }: { middle?: ReactNode; children?: Re
   );
 }
 
-export function PageNav({ current }: { current: "speech" | "check" | "changes" }) {
+export function PageNav({ current }: { current: "map" | "check" | "changes" }) {
   const links = [
-    { id: "speech", href: "/", label: "Speech test" },
+    { id: "map", href: "/", label: "Story map" },
     { id: "check", href: "/benchmark", label: "Reading check" },
     { id: "changes", href: "/changelog", label: "What's new" },
   ] as const;

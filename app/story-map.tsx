@@ -7,8 +7,9 @@ import type { Language } from "../lib/sentences";
 import { MicIcon } from "./ui";
 
 // Where each stop sits on the 1280 x 600 scene, in story order, and how far (px) its label hangs below the marker.
-const STOPS: { x: number; y: number; dy: number }[] = [
-  { x: 130, y: 470, dy: 46 },
+// Flocke and the owl stand up and to the left of today's stop; at the first stop, near the left edge, to the right.
+const STOPS: { x: number; y: number; dy: number; flockeRight?: boolean }[] = [
+  { x: 130, y: 470, dy: 46, flockeRight: true },
   { x: 330, y: 330, dy: 46 },
   { x: 540, y: 420, dy: 62 },
   { x: 730, y: 300, dy: 44 },
@@ -205,6 +206,7 @@ const T = {
     finalName: "Das Ende der Reise",
     finalTeaser: "Zum Schluss noch ein paar Fragen zur ganzen Geschichte.",
     map: "Karte der Reise",
+    unavailable: "Diese Reise gibt es nicht mehr.",
   },
   en: {
     stop: "Stop",
@@ -217,6 +219,7 @@ const T = {
     finalName: "The end of the journey",
     finalTeaser: "One last set of questions about the whole story.",
     map: "Map of the journey",
+    unavailable: "This journey isn’t available any more.",
   },
 };
 
@@ -262,7 +265,13 @@ export function StoryMap({
   const barPlace: PlaceId = stopPlace ? stopPlace.place : "tree";
   const isFinalStep = effective.kind === "final";
   const barKicker = isFinalStep ? `${t.today} ${count}` : todayIndex >= 0 ? `${t.today} ${todayIndex + 1}` : "";
-  const barTitle = isFinalStep ? t.finalName : stopPlace ? stopPlace.name[language] : effective.kind === "finished" ? t.finished : "";
+  const barTitle = isFinalStep
+    ? t.finalName
+    : stopPlace
+      ? stopPlace.name[language]
+      : effective.kind === "finished"
+        ? t.finished
+        : t.unavailable;
   const barLine = isFinalStep ? t.finalTeaser : stopPlace ? stopPlace.teaser[language] : effective.kind === "finished" ? t.finishedLine : "";
   const barButton = isFinalStep ? t.last : todayIndex === 0 ? t.go : t.on;
 
@@ -272,7 +281,11 @@ export function StoryMap({
         <div className="story-map-canvas">
           <Scene />
           {flockeAt >= 0 && (
-            <div className="story-map-flocke" style={posStyle(flockeAt)} aria-hidden="true">
+            <div
+              className={`story-map-flocke${STOPS[flockeAt].flockeRight ? " right" : ""}`}
+              style={posStyle(flockeAt)}
+              aria-hidden="true"
+            >
               <FlockeAndOwl />
             </div>
           )}
@@ -318,7 +331,7 @@ export function StoryMap({
           <div>
             {barKicker && <p className="story-today-kicker">{barKicker}</p>}
             <p className="story-today-title">{barTitle}</p>
-            <p className="story-today-line">{barLine}</p>
+            {barLine && <p className="story-today-line">{barLine}</p>}
           </div>
         </div>
         {todayIndex >= 0 && (

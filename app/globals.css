@@ -1569,6 +1569,11 @@ td {
   top: -113px;
   display: block;
 }
+/* At the first stop, close to the left edge, they stand to the right of the marker. */
+.story-map-flocke.right svg {
+  left: 36px;
+  top: -60px;
+}
 .story-stop {
   position: absolute;
   z-index: 2;
@@ -1693,5 +1698,76 @@ td {
   .story-today-button {
     width: 100%;
     min-width: 0;
+  }
+}
+
+/* ---------- Story journey page ---------- */
+.journey-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.journey-head h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.journey-count {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-weight: 500;
+  white-space: nowrap;
+}
+main.journey .story-map {
+  margin-bottom: 20px;
+}
+.journey-grownups {
+  display: grid;
+  gap: 12px;
+}
+.journey-grownups p,
+.journey-grownups .reader-row {
+  margin: 0;
+}
+.journey-grownups p {
+  max-width: 75ch;
+}
+.earlier-tests > summary {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.2rem;
+}
+.earlier-tests[open] > summary {
+  margin-bottom: 12px;
+}
+/* The place picture on the reading card, instead of a title. */
+.story-card-picture {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  background: #dcefd3;
+  display: grid;
+  place-items: center;
+  margin: clamp(20px, 4vw, 40px) clamp(20px, 6vw, 72px) 0;
+}
+.story-card-picture + .passage {
+  padding-top: 18px;
+}
+@media (max-width: 600px) {
+  .topbar .journey-head {
+    order: 3;
+    width: 100%;
+  }
+  .journey-head h1 {
+    font-size: 1.25rem;
+  }
+  .story-card-picture {
+    width: 72px;
+    height: 72px;
+    margin: 18px 18px 0;
+  }
+  .story-card-picture + .passage {
+    padding-top: 12px;
   }
 }

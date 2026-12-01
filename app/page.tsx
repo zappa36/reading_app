@@ -1,626 +1,321 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+// The story journey "Flocke und die kleine Eule": a map of 7 stops. At each
+// stop the child reads one passage aloud (one recording), the voice buddy asks
+// about it, a stars screen, then back to the map. Progress is saved per reader
+// and language in this browser (lib/journey-runs.ts).
+
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { analyse, type Attempt } from "@/lib/compare";
+import { FLOCKE, journeyById, stopText } from "@/lib/journeys";
+import {
+  latestRun,
+  newJourneyRun,
+  nextStep,
+  stopPhase,
+  withReading,
+  withStopDone,
+  type JourneyRun,
+  type NextStep,
+} from "@/lib/journey-progress";
+import { getJourneyRuns, getServerJourneyRuns, saveJourneyRun, subscribeJourneyRuns } from "@/lib/journey-runs";
+import { stopBuddy } from "@/lib/journey-questions";
+import { getAttempts, getServerAttempts, subscribe as subscribeAttempts } from "@/lib/attempts";
+import { getRuns, getServerRuns, subscribeRuns } from "@/lib/benchmark-runs";
+import type { BenchmarkRun } from "@/lib/benchmarks";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
-import {
-  analyse,
-  describeHardWord,
-  keytermsFor,
-  sentenceRanges,
-  toCsv,
-  type Attempt,
-  type WordMatch,
-} from "@/lib/compare";
-import { startRecording, type Recording } from "@/lib/recorder";
-import { transcribe } from "@/lib/transcribe-client";
-import {
-  describeVoiceAnswers,
-  midSentencePausedShare,
-  pickHardSpots,
-  readingOnlyLine,
-  readingProfile,
-  readingWasSmooth,
-  summariseVoice,
-} from "@/lib/voice-questions";
-import { Timeline, TimelineLegend } from "./timeline";
-import { describeReview, hardPlaceResults, reviewAfterQuestions } from "@/lib/review";
-import { meaningOf, VoiceAnswers, VoiceQuestions } from "./voice-questions";
-import { Feedback, resultTiles } from "./feedback";
-import { PageNav, RecordBar, TopBar } from "./ui";
-import {
-  addAttempt,
-  clearAttempts,
-  getAttempts,
-  getServerAttempts,
-  subscribe,
-  updateAttempt,
-  updateNote,
-} from "@/lib/attempts";
+import type { VoiceResult } from "@/lib/voice-questions";
+import { VoiceQuestions } from "./voice-questions";
+import { PageNav, Steps, TopBar } from "./ui";
+import { DoneCard, ReadingCard } from "./child-screens";
+import { PlacePicture, StoryMap } from "./story-map";
+import { EarlierSpeechTests } from "./earlier-attempts";
+import { useReadingRecorder } from "./use-reading-recorder";
 
-type Phase = "idle" | "recording" | "checking";
+// "final" is the final buddy after the last stop (not built yet).
+type View = "map" | "stop" | "final";
 
-function fmt(n: number | null | undefined, digits = 1): string {
-  return n == null ? "–" : n.toFixed(digits);
-}
-function pct(m: { percent: number } | null): string {
-  return m ? `${m.percent}%` : "–";
-}
-function yesNo(b: boolean | null): string {
-  return b == null ? "–" : b ? "yes" : "no";
+// What the child sees, in the language of the journey.
+const CHILD: Record<
+  Language,
+  {
+    steps: string[];
+    next: string;
+    doneTitle: string;
+    doneSub: string;
+    toMap: string;
+    endTitle: string;
+    endSub: string;
+    stopOf: (n: number, of: number) => string;
+    allStops: (of: number) => string;
+  }
+> = {
+  de: {
+    steps: ["Lesen", "Fragen", "Fertig"],
+    next: "Weiter zu den Fragen →",
+    doneTitle: "Super gemacht!",
+    doneSub: "Flocke und die kleine Eule gehen weiter.",
+    toMap: "Zur Karte",
+    endTitle: "Ihr habt es geschafft!",
+    endSub: "Die kleine Eule ist wieder zu Hause.",
+    stopOf: (n, of) => `Stopp ${n} von ${of}`,
+    allStops: (of) => `Alle ${of} Stopps geschafft`,
+  },
+  en: {
+    steps: ["Read", "Questions", "Done"],
+    next: "On to the questions →",
+    doneTitle: "Well done!",
+    doneSub: "Flocke and the little owl walk on.",
+    toMap: "Back to the map",
+    endTitle: "You made it!",
+    endSub: "The little owl is home again.",
+    stopOf: (n, of) => `Stop ${n} of ${of}`,
+    allStops: (of) => `All ${of} stops done`,
+  },
+};
+
+/** The reader who last read on any page (the journey, the Reading check or the old Speech test). */
+function lastReaderOf(journeyRuns: JourneyRun[], checks: BenchmarkRun[], attempts: Attempt[]): string {
+  let last = { at: "", name: "" };
+  const seen = (name: string | undefined, at: string) => {
+    if (name?.trim() && at > last.at) last = { at, name: name.trim() };
+  };
+  for (const r of journeyRuns) {
+    seen(r.reader, r.startedAt);
+    for (const s of r.stops) if (s.reading) seen(r.reader, s.reading.createdAt);
+  }
+  for (const r of checks) seen(r.reader, r.createdAt);
+  for (const a of attempts) seen(a.reader, a.createdAt);
+  return last.name;
 }
 
-/** Reading flow and understanding of an attempt, for the table, the CSV and the details. */
-function understandingOf(a: Attempt, r: ReturnType<typeof analyse>) {
-  const f = r.fluency;
-  const smooth = f
-    ? readingWasSmooth(f.timeline.length, r.hardWords ?? [], midSentencePausedShare(f, SETTINGS), SETTINGS)
-    : null;
-  const voice = a.voice ? summariseVoice(a.voice, SETTINGS, LANGUAGES[a.language].questions.length) : null;
-  const profile = voice && smooth !== null ? readingProfile(smooth, voice.understanding, voice.spotScore) : null;
-  const story = LANGUAGES[a.language];
-  // After the questions: the hard words revised with the answers, and what to work on.
-  const review =
-    a.voice && a.sentence === story.text
-      ? reviewAfterQuestions({
-          text: a.sentence,
-          hardWords: r.hardWords ?? [],
-          names: story.names,
-          voice: a.voice,
-          timeline: f?.timeline ?? null,
-          readingSeconds: f?.readingSeconds ?? null,
-          smooth,
-          settings: SETTINGS,
-        })
-      : null;
-  return { smooth, voice, profile, review };
+/** Changes the saved run with this id, starting from its latest saved state. */
+function updateRun(id: string, change: (run: JourneyRun) => JourneyRun) {
+  const latest = getJourneyRuns().find((r) => r.id === id);
+  if (latest) saveJourneyRun(change(latest));
 }
-const UNDERSTOOD_SHORT = { understood: "yes", partly: "partly", not_yet: "not yet" } as const;
 
-export default function SpeechTestPage() {
-  const attempts = useSyncExternalStore(subscribe, getAttempts, getServerAttempts);
-  const [language, setLanguage] = useState<Language>("de");
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [level, setLevel] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [playback, setPlayback] = useState<{ id: string; url: string } | null>(null);
+export default function JourneyPage() {
+  const runs = useSyncExternalStore(subscribeJourneyRuns, getJourneyRuns, getServerJourneyRuns);
+  const checks = useSyncExternalStore(subscribeRuns, getRuns, getServerRuns);
+  const attempts = useSyncExternalStore(subscribeAttempts, getAttempts, getServerAttempts);
+
   // The reader box starts with the last reader's name, until it's changed.
   const [readerInput, setReaderInput] = useState<string | null>(null);
-  const [readerFilter, setReaderFilter] = useState("all");
-  const recordingRef = useRef<Recording | null>(null);
-  const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const text = LANGUAGES[language].text;
+  // German is the real journey; English lets a parent try it.
+  const [language, setLanguage] = useState<Language>("de");
+  const [view, setView] = useState<View>("map");
+  // Inside a stop: the reading stays on screen after recording until "Weiter zu den Fragen".
+  const [atQuestions, setAtQuestions] = useState(false);
+  // The stars screen after a stop (the run has already moved on to the next stop).
+  const [showDone, setShowDone] = useState(false);
+  const [showEnglish, setShowEnglish] = useState(false);
 
-  useEffect(() => () => recordingRef.current?.cancel(), []);
+  const reader = readerInput ?? lastReaderOf(runs, checks, attempts);
+  const run = latestRun(runs, reader, language) ?? null;
+  // No run yet: the map shows stop 1, and the run starts with the first button.
+  const step: NextStep = run ? nextStep(run) : { kind: "stop", index: 0 };
+  const journey = (run && journeyById(run.journeyId, run.version)) ?? FLOCKE;
+  const say = CHILD[language];
 
-  async function start() {
-    setError(null);
-    setElapsed(0);
-    try {
-      recordingRef.current = await startRecording((lvl, secs) => {
-        setLevel(lvl);
-        setElapsed(secs);
-      }, LANGUAGES[language].browserLang);
-    } catch {
-      setError("Could not use the microphone. Allow microphone access in the browser and try again.");
-      return;
+  const recorder = useReadingRecorder({
+    lang: language,
+    maxSeconds: SETTINGS.benchmarkMaxRecordingSeconds,
+    onRecorded: (attempt) => {
+      if (!run || step.kind !== "stop") return;
+      const index = step.index;
+      updateRun(run.id, (r) => withReading(r, index, { ...attempt, reader: r.reader }));
+    },
+  });
+
+  function openToday() {
+    // The final questions after the last stop are not built yet.
+    if (step.kind !== "stop") return;
+    let current = run;
+    if (!current) {
+      current = newJourneyRun(FLOCKE, reader, language, crypto.randomUUID(), new Date());
+      saveJourneyRun(current);
     }
-    setPhase("recording");
-    maxTimerRef.current = setTimeout(finish, SETTINGS.maxRecordingSeconds * 1000);
+    recorder.cancel();
+    setShowEnglish(false);
+    setShowDone(false);
+    setAtQuestions(stopPhase(current, step.index) === "questions");
+    setView("stop");
   }
 
-  async function finish() {
-    const rec = recordingRef.current;
-    if (!rec) return;
-    recordingRef.current = null;
-    if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
-    setPhase("checking");
-    setLevel(0);
-
-    const result = await rec.stop();
-    const sentence = text;
-    const [scribeHints, scribePlain] = await Promise.all([
-      transcribe(result.audio, keytermsFor(sentence), language),
-      transcribe(result.audio, [], language),
-    ]);
-
-    const previous = getAttempts();
-    const attempt: Attempt = {
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      language,
-      sentenceIndex: 0,
-      sentence,
-      note: previous.length ? previous[previous.length - 1].note : "",
-      reader: reader.trim(),
-      recordingSeconds: result.recordingSeconds,
-      loudnessSpokenSeconds: result.loudnessSpokenSeconds,
-      scribeHints,
-      scribePlain,
-      browser: result.browser,
-    };
-    addAttempt(attempt);
-
-    // Playback stays in browser memory only, replaced by the next recording.
-    if (playback) URL.revokeObjectURL(playback.url);
-    setPlayback({ id: attempt.id, url: URL.createObjectURL(result.audio) });
-    setSelectedId(attempt.id);
-    setPhase("idle");
+  function finishStop(index: number, voice: VoiceResult | null) {
+    if (!run) return;
+    updateRun(run.id, (r) => (r.stops[index].finishedAt ? r : withStopDone(r, index, voice, new Date())));
+    setShowDone(true);
   }
 
-  function exportCsv() {
-    const header = [
-      "attempt", "time", "reader", "language", "text", "note", "recording_s",
-      "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
-      "words_to_practise", "areas_to_improve",
-      "heard_scribe_hints_pct", "heard_scribe_plain_pct", "heard_browser_pct",
-      "reading_s", "wpm", "syllables_per_s", "paused_pct", "longest_pause_s", "longest_pause_before",
-      "pauses_over_1s", "word_timings_s", "possible_hard_words",
-      "finished", "finished_backup_loudness", "expected_s", "spoke_loudness_s",
-      "scribe_hints_text", "scribe_plain_text", "browser_text",
-    ];
-    const rows = shown.map((a) => {
-      const r = analyse(a, SETTINGS);
-      const f = r.fluency;
-      const u = understandingOf(a, r);
-      return [
-        attempts.indexOf(a) + 1, new Date(a.createdAt).toLocaleString(), a.reader ?? "", a.language, a.sentence, a.note,
-        fmt(a.recordingSeconds),
-        u.voice?.understanding ? UNDERSTOOD_SHORT[u.voice.understanding] : "",
-        u.voice?.overallScore == null ? "" : Math.round(u.voice.overallScore * 100),
-        u.voice?.spotScore == null ? "" : Math.round(u.voice.spotScore * 100),
-        u.profile ?? "", a.voice ? describeVoiceAnswers(a.voice) : "",
-        u.review ? describeReview(u.review).words : "", u.review ? describeReview(u.review).areas : "",
-        r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
-        fmt(f?.readingSeconds), fmt(f?.wpm, 0), fmt(f?.syllablesPerSecond),
-        f ? Math.round(f.pausedShare * 100) : "", fmt(f?.longestPause?.seconds), f?.longestPause?.before ?? "",
-        f?.pauses.map((p) => `before ${p.before}: ${fmt(p.seconds)}s`).join("; ") ?? "",
-        f?.timeline
-          .map((w) =>
-            w.start === null || w.end === null
-              ? `${w.word} ?`
-              : `${w.word} ${fmt(w.end - w.start)}${w.slow ? " (slow)" : ""}`,
-          )
-          .join(" | ") ?? "",
-        r.hardWords?.map(describeHardWord).join(" | ") ?? "",
-        yesNo(r.finished), yesNo(r.readCheckLoudness), fmt(r.expectedSeconds), fmt(a.loudnessSpokenSeconds),
-        a.scribeHints.ok ? a.scribeHints.text : `ERROR: ${a.scribeHints.error}`,
-        a.scribePlain.ok ? a.scribePlain.text : `ERROR: ${a.scribePlain.error}`,
-        a.browser.ok ? a.browser.text : `ERROR: ${a.browser.error}`,
-      ];
-    });
-    // The BOM makes Excel read umlauts correctly.
-    const blob = new Blob(["﻿" + toCsv([header, ...rows])], { type: "text/csv;charset=utf-8" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `speech-test-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+  function backToMap() {
+    recorder.cancel();
+    setShowDone(false);
+    setAtQuestions(false);
+    setView("map");
   }
 
-  function clearAll() {
-    if (!confirm("Delete all attempts from this browser?")) return;
-    clearAttempts();
-    setSelectedId(null);
+  function startAgain() {
+    saveJourneyRun(newJourneyRun(FLOCKE, reader, language, crypto.randomUUID(), new Date()));
   }
 
-  const busy = phase !== "idle";
-  const lastReader = attempts.length ? (attempts[attempts.length - 1].reader ?? "") : "";
-  const reader = readerInput ?? lastReader;
-  const readers = [...new Set(attempts.map((a) => a.reader ?? "").filter(Boolean))];
-  const shown = readerFilter === "all" ? attempts : attempts.filter((a) => (a.reader ?? "") === readerFilter);
-  const selected = attempts.find((a) => a.id === selectedId) ?? shown[shown.length - 1];
-  const selectedNo = selected ? attempts.indexOf(selected) + 1 : 0;
+  // ---------- A stop: reading, questions, stars ----------
+
+  if (view === "stop" && run && (showDone || step.kind === "stop")) {
+    const index = step.kind === "stop" ? step.index : -1;
+    const stop = run.stops[index];
+    const onQuestions = !showDone && atQuestions && stopPhase(run, index) === "questions";
+    const grownUps = (
+      <div className="grownups" role="group" aria-label="For grown-ups" lang="en">
+        <span className="muted">For grown-ups:</span>
+        {language !== "en" && !showDone && !onQuestions && (
+          <button onClick={() => setShowEnglish(!showEnglish)} aria-pressed={showEnglish}>
+            {showEnglish ? "Hide English" : "Show English"}
+          </button>
+        )}
+        <button onClick={backToMap} disabled={recorder.phase === "checking"}>
+          Back to the map
+        </button>
+      </div>
+    );
+    let screen: ReactNode;
+    if (showDone) {
+      screen = <DoneCard lang={language} title={say.doneTitle} sub={say.doneSub} button={say.toMap} onButton={backToMap} />;
+    } else if (onQuestions && stop.reading) {
+      const buddy = stopBuddy(journey, index, language, analyse(stop.reading, SETTINGS).hardWords ?? []);
+      screen = (
+        <VoiceQuestions
+          key={`${run.id}-${index}`}
+          language={language}
+          story={buddy.story}
+          storySoFar={buddy.storySoFar}
+          questions={buddy.questions}
+          hardSpots={buddy.hardSpots}
+          onDone={(voice) => finishStop(index, voice)}
+          footer={
+            <button className="link" onClick={() => finishStop(index, null)}>
+              Skip the questions
+            </button>
+          }
+        />
+      );
+    } else {
+      const text = stopText(journey, index, language);
+      screen = (
+        <>
+          <ReadingCard
+            paragraphs={text.split("\n\n")}
+            lang={language}
+            picture={
+              <div className="story-card-picture" aria-hidden="true">
+                <PlacePicture place={journey.stops[index].place} size={64} />
+              </div>
+            }
+            recorder={recorder}
+            text={text}
+            read={stop.reading !== null}
+            nextLabel={say.next}
+            onNext={() => setAtQuestions(true)}
+            onRedo={() =>
+              updateRun(run.id, (r) => ({
+                ...r,
+                stops: r.stops.map((s, i) => (i === index ? { reading: null, finishedAt: null } : s)),
+              }))
+            }
+          />
+          {showEnglish && language !== "en" && (
+            <section className="parent-english-text" lang="en" aria-label="English for the grown-up">
+              {stopText(journey, index, "en")
+                .split("\n\n")
+                .map((p, i) => (
+                  <p key={i}>{p}</p>
+                ))}
+            </section>
+          )}
+        </>
+      );
+    }
+    return (
+      <>
+        <TopBar middle={<Steps steps={say.steps} current={showDone ? 2 : onQuestions ? 1 : 0} lang={language} />}>
+          {grownUps}
+        </TopBar>
+        <main className="child">{screen}</main>
+      </>
+    );
+  }
+
+  // ---------- The map, and the grown-ups' area under it ----------
+
+  const count = journey.stops.length;
+  const counter =
+    step.kind === "stop" ? say.stopOf(step.index + 1, count) : step.kind === "unavailable" ? null : say.allStops(count);
 
   return (
     <>
-      <TopBar>
-        <PageNav current="speech" />
+      <TopBar
+        middle={
+          <div className="journey-head" lang={language}>
+            <h1>{journey.title[language]}</h1>
+            {counter && <span className="journey-count">{counter}</span>}
+          </div>
+        }
+      >
+        <PageNav current="map" />
       </TopBar>
-      <main>
-        <header className="top">
-          <h1>Speech test</h1>
-          <p className="muted">
-            Read the story aloud in one go, then a voice buddy asks a few questions about it: about the whole story,
-            and about the places where the reading was hard. That shows whether it was understood, not only read.
-            Switch to English to try it yourself.
-          </p>
-        </header>
+      <main className="journey">
+        <StoryMap journey={journey} run={run} language={language} step={step} onOpen={openToday} />
 
-        <div className="reader-row">
-          <label className="reader-field">
-            Reader
-            <input
-              id="reader"
-              value={reader}
-              onChange={(e) => setReaderInput(e.target.value)}
-              placeholder="First name or nickname"
-              maxLength={30}
-              disabled={busy}
-            />
-          </label>
-          <div className="langs" role="group" aria-label="Language">
-            {(Object.keys(LANGUAGES) as Language[]).map((l) => (
-              <button
-                key={l}
-                className={l === language ? "on" : ""}
-                aria-pressed={l === language}
-                disabled={busy}
-                onClick={() => setLanguage(l)}
-              >
-                {LANGUAGES[l].label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <section className={`story-card${phase === "recording" ? " recording" : ""}`}>
-          <div className="passage" lang={language}>
-            {text.split("\n\n").map((paragraph, i) => (
-              <p key={i}>{paragraph}</p>
-            ))}
-          </div>
-          <RecordBar
-            phase={phase}
-            level={level}
-            elapsed={elapsed}
-            lang={language}
-            onStart={start}
-            onStop={finish}
-            error={error}
-          />
-        </section>
-
-        {selected && (
-          <AttemptDetails
-            key={selected.id}
-            attempt={selected}
-            number={selectedNo}
-            audioUrl={playback?.id === selected.id ? playback.url : null}
-          />
-        )}
-
-        <section className="card">
-          <div className="row">
-            <h2>All attempts</h2>
-            <div className="row gap">
-              {readers.length > 1 && (
-                <label className="filter">
-                  Show
-                  <select id="reader-filter" value={readerFilter} onChange={(e) => setReaderFilter(e.target.value)}>
-                    <option value="all">All readers</option>
-                    {readers.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <button onClick={exportCsv} disabled={shown.length === 0}>
-                Export CSV
-              </button>
-              <button onClick={clearAll} disabled={attempts.length === 0 || busy}>
-                Clear
-              </button>
+        <section className="card journey-grownups" lang="en" aria-labelledby="grownups-title">
+          <h2 id="grownups-title">For grown-ups</h2>
+          <div className="reader-row">
+            <label className="reader-field">
+              Reader
+              <input
+                id="reader"
+                value={reader}
+                onChange={(e) => setReaderInput(e.target.value)}
+                placeholder="First name or nickname"
+                maxLength={30}
+              />
+            </label>
+            <div className="langs" role="group" aria-label="Language">
+              {(Object.keys(LANGUAGES) as Language[]).map((l) => (
+                <button key={l} className={l === language ? "on" : ""} aria-pressed={l === language} onClick={() => setLanguage(l)}>
+                  {LANGUAGES[l].label}
+                </button>
+              ))}
             </div>
           </div>
-          {attempts.length === 0 ? (
-            <p className="muted">No attempts yet.</p>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Reader</th>
-                    <th>Lang</th>
-                    <th>Note</th>
-                    <th>Understood?</th>
-                    <th>Reading s</th>
-                    <th>wpm</th>
-                    <th>Syll/s</th>
-                    <th>Paused</th>
-                    <th>Longest pause</th>
-                    <th>Hard words</th>
-                    <th>Finished?</th>
-                    <th>Heard (Scribe + hints)</th>
-                    <th>Heard (Scribe)</th>
-                    <th>Heard (browser)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((a) => {
-                    const r = analyse(a, SETTINGS);
-                    const u = understandingOf(a, r);
-                    return (
-                      <tr
-                        key={a.id}
-                        className={a.id === selected?.id ? "selected" : ""}
-                        onClick={() => setSelectedId(a.id)}
-                      >
-                        <td>{attempts.indexOf(a) + 1}</td>
-                        <td>{a.reader || "–"}</td>
-                        <td>{a.language.toUpperCase()}</td>
-                        <td>{a.note}</td>
-                        <td>
-                          {u.voice?.understanding
-                            ? `${UNDERSTOOD_SHORT[u.voice.understanding]} (${Math.round((u.voice.overallScore ?? 0) * 100)}%)`
-                            : "–"}
-                        </td>
-                        <td>{fmt(r.fluency?.readingSeconds)}</td>
-                        <td>{fmt(r.fluency?.wpm, 0)}</td>
-                        <td>{fmt(r.fluency?.syllablesPerSecond)}</td>
-                        <td>{r.fluency ? `${Math.round(r.fluency.pausedShare * 100)}%` : "–"}</td>
-                        <td>{r.fluency?.longestPause ? `${fmt(r.fluency.longestPause.seconds)} s` : "–"}</td>
-                        <td>{r.hardWords?.length ?? "–"}</td>
-                        <td>{yesNo(r.finished)}</td>
-                        <td>{pct(r.scribeHints)}</td>
-                        <td>{pct(r.scribePlain)}</td>
-                        <td>{pct(r.browser)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
           <p className="muted small">
-            Click a row to see its details. Understood = the questions about the whole story. Paused = share
-            of reading time spent in pauses over {SETTINGS.pauseSeconds} s. Heard = how many of the
-            story&apos;s words the speech recognition heard: it shows the words were said, not that they were
-            understood. Results are kept in this browser only; audio is never saved.
+            The map shows this reader&apos;s journey; each reader and language has their own, saved in this browser. At
+            each stop the child reads the passage aloud in one recording (up to{" "}
+            {SETTINGS.benchmarkMaxRecordingSeconds / 60} minutes), then the voice buddy asks a few questions about it. If
+            the buddy can&apos;t run, &ldquo;Skip the questions&rdquo; on the questions screen finishes the stop without
+            them. Audio is never saved.
           </p>
-        </section>
-      </main>
-    </>
-  );
-}
-
-function Words({ words, lang }: { words: WordMatch[]; lang: Language }) {
-  return (
-    <span lang={lang}>
-      {words.map((w, i) => (
-        <span key={i} className={`w ${w.matched ? "hit" : "miss"}`}>
-          {w.text}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function AttemptDetails({
-  attempt: a,
-  number,
-  audioUrl,
-}: {
-  attempt: Attempt;
-  number: number;
-  audioUrl: string | null;
-}) {
-  const r = analyse(a, SETTINGS);
-  const f = r.fluency;
-  const u = understandingOf(a, r);
-  const story = LANGUAGES[a.language];
-  const needed = r.expectedSeconds * SETTINGS.readCheckShare;
-  const lastWordHeard = r.scribeHints?.words.filter((w) => w.text.replace(/[^\p{L}\p{N}]/gu, "")).at(-1)?.matched;
-  const canAsk = a.sentence === story.text;
-  const plannedSpots = canAsk ? pickHardSpots(a.sentence, r.hardWords ?? [], 3, story.names) : [];
-  const services = [
-    { label: "Scribe with hints", result: a.scribeHints, match: r.scribeHints },
-    { label: "Scribe, no hints", result: a.scribePlain, match: r.scribePlain },
-    { label: `Browser (${story.browserLang})`, result: a.browser, match: r.browser },
-  ];
-
-  const reading = (
-    <div className="reading-tab">
-      <div className="overview-row">
-        <section className="card">
-          <h3>The reading</h3>
-          {f ? (
-            <dl className="facts">
-              <dt>Reading time</dt>
-              <dd>{fmt(f.readingSeconds)} s</dd>
-              <dt>Words per minute</dt>
-              <dd>{fmt(f.wpm, 0)}</dd>
-              <dt>Syllables per second</dt>
-              <dd>{fmt(f.syllablesPerSecond)}</dd>
-              <dt>Time in pauses over {SETTINGS.pauseSeconds} s</dt>
-              <dd>{Math.round(f.pausedShare * 100)}%</dd>
-              <dt>Longest pause</dt>
-              <dd>{f.longestPause ? `${fmt(f.longestPause.seconds)} s, before “${f.longestPause.before}”` : "–"}</dd>
-              <dt>Finished reading</dt>
-              <dd>
-                {yesNo(r.finished)} ({pct(r.scribeHints)} heard)
-              </dd>
-            </dl>
-          ) : (
-            <p className="muted">No word timings (Scribe heard no words or failed).</p>
-          )}
-          {u.smooth !== null && (
+          {language === "en" && (
             <p className="muted small">
-              The reading {u.smooth ? "flowed" : "didn't flow yet"}: flowing means at most {SETTINGS.smoothHardWordsPer100}{" "}
-              slow words or stops before a word per 100 words, and at most {Math.round(SETTINGS.smoothPausedShare * 100)}% of
-              the time in pauses inside sentences.
+              English is for trying the journey yourself: the story and the buddy are in English. Her journey in Deutsch
+              is saved separately.
             </p>
           )}
-        </section>
-        <section className="card">
-          <h3>Listen again</h3>
-          {audioUrl ? (
-            <audio controls src={audioUrl} />
-          ) : (
-            <p className="muted small">Playback is only available for the latest recording.</p>
+          {step.kind === "unavailable" && (
+            <p className="small">
+              This journey&apos;s story has changed since it was started, so it can&apos;t go on. Start it again to read
+              the current story.
+            </p>
           )}
-          <p className="muted small">Audio is never saved.</p>
-          <label className="note">
-            Note
-            <input
-              defaultValue={a.note}
-              placeholder="e.g. PC mic, headset"
-              onChange={(e) => updateNote(a.id, e.target.value)}
-            />
-          </label>
-        </section>
-      </div>
-
-      <section className="card">
-        <h3>Word by word</h3>
-        {f ? (
-          <>
-            <div className="timeline-rows">
-              {sentenceRanges(a.sentence).map((range, i) => (
-                <Timeline key={i} fluency={f} hardWords={r.hardWords} lang={a.language} range={range} />
-              ))}
+          {(step.kind === "finished" || step.kind === "unavailable") && (
+            <div>
+              <button onClick={startAgain}>Start the journey again</button>
             </div>
-            <TimelineLegend />
-            {f.pauses.length > 0 && (
-              <p className="muted small">
-                Pauses over {SETTINGS.pauseSeconds} s:{" "}
-                {f.pauses.map((p) => `before “${p.before}” ${fmt(p.seconds)} s`).join(", ")}. Timings from {f.source};
-                recording length {fmt(a.recordingSeconds)} s.
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="muted">No word timings.</p>
-        )}
+          )}
+        </section>
 
-        <h3>Possible hard words from the reading</h3>
-        {r.hardWords === null ? (
-          <p className="muted">Not available: Scribe failed.</p>
-        ) : r.hardWords.length === 0 ? (
-          <p className="muted">None found: every word was read smoothly.</p>
-        ) : (
-          <ul className="hard-list" lang={a.language}>
-            {r.hardWords.map((h, i) => (
-              <li key={i}>
-                <b>{h.word}</b>
-                <span className="muted">
-                  {" "}
-                  {[
-                    h.slowSeconds !== null && `slow (${fmt(h.slowSeconds)} s)`,
-                    h.pauseBeforeSeconds !== null && `pause before (${fmt(h.pauseBeforeSeconds)} s)`,
-                    h.notRecognised && "not recognised by Scribe without hints",
-                    meaningOf(a.voice, h.word),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="muted small">
-          Before the questions. {u.review ? "The list checked against the answers is under What to work on." : ""}
-        </p>
-      </section>
-
-      <section className="card folds">
-        <details>
-          <summary>Finished reading?</summary>
-          <ul>
-            <li>
-              Scribe with hints heard <b>{pct(r.scribeHints)}</b> of the words
-              {lastWordHeard === undefined ? "" : lastWordHeard ? ", including the last one" : ", but not the last one"} →{" "}
-              <b>{yesNo(r.finished)}</b>
-              <span className="muted small"> (needs {Math.round(SETTINGS.finishedShare * 100)}% and the last word)</span>
-            </li>
-            <li className="muted">
-              Backup if Scribe fails, the loudness timer: spoke {fmt(a.loudnessSpokenSeconds)} s of the {fmt(needed)} s
-              needed → {yesNo(r.readCheckLoudness)}
-            </li>
-          </ul>
-        </details>
-        <details>
-          <summary>Words heard by the speech recognition (not a reading score)</summary>
-          <p className="muted small">
-            This only shows whether each word was said: someone who doesn&apos;t speak German can still get a high number
-            by sounding the words out.
-          </p>
-          <table className="compare">
-            <tbody>
-              {services.map((s) => (
-                <tr key={s.label}>
-                  <th>{s.label}</th>
-                  <td className="big">{pct(s.match)}</td>
-                  <td>
-                    {s.match ? <Words words={s.match.words} lang={a.language} /> : null}
-                    <div className="muted small">
-                      {s.result.ok ? `Heard: “${s.result.text}”` : <span className="error">{s.result.error}</span>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="muted small">
-            <span className="w hit">green</span> = heard, <span className="w miss">red</span> = missed (case and
-            punctuation ignored).
-          </p>
-        </details>
-      </section>
-    </div>
-  );
-
-  return (
-    <section className="feedback">
-      <div className="feedback-head">
-        <div>
-          <p className="muted small">
-            Speech test · attempt {number} · {new Date(a.createdAt).toLocaleString()}
-          </p>
-          <h2>
-            {a.reader ? `${a.reader} · ` : ""}Mia the unicorn ({story.label})
-          </h2>
-        </div>
-      </div>
-      <Feedback
-        idPrefix={`attempt-${a.id}`}
-        summary={u.profile ?? readingOnlyLine(u.smooth)}
-        tiles={resultTiles({
-          voice: u.voice,
-          hardSpotsPlanned: a.voice?.hardSpots.length ?? 0,
-          wpm: f?.wpm ?? null,
-          syllablesPerSecond: f?.syllablesPerSecond ?? null,
-          smooth: u.smooth,
-          finished: r.finished,
-          heardPercent: r.scribeHints?.percent ?? null,
-        })}
-        before={
-          !a.voice && canAsk ? (
-            <VoiceQuestions
-              language={a.language}
-              story={a.sentence}
-              questions={story.questions}
-              hardSpots={plannedSpots}
-              onDone={(voice) => updateAttempt(a.id, { voice })}
-            />
-          ) : !canAsk ? (
-            <p className="muted">Spoken questions are only for readings of the current story.</p>
-          ) : undefined
-        }
-        review={u.review}
-        lang={a.language}
-        answers={
-          a.voice ? (
-            <VoiceAnswers
-              voice={a.voice}
-              overallQuestions={story.questions.length}
-              onChange={(voice) => updateAttempt(a.id, { voice })}
-              onRedo={() => updateAttempt(a.id, { voice: undefined })}
-            />
-          ) : null
-        }
-        answersCount={a.voice?.answers.length ?? 0}
-        reading={reading}
-        readingBadge={f?.wpm ? `${Math.round(f.wpm)} wpm` : undefined}
-        hardPlaces={
-          a.voice && canAsk ? hardPlaceResults(a.sentence, a.voice) : plannedSpots.map((spot) => ({ spot, answer: null }))
-        }
-        hardPlacesAsked={Boolean(a.voice)}
-      />
-    </section>
+        <EarlierSpeechTests />
+      </main>
+    </>
   );
 }
