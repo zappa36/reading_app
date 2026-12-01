@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T16:42:58Z",
+    title: "Behind the scenes: Reading check screens made reusable",
+    details: [
+      "The Reading check's reading and stars screens were moved into shared pieces so the story map can use them too. Nothing looks or works differently.",
+      "Fixed a small leftover: if you leave the reading screen while recording, the 4-minute timer no longer fires in the background.",
+    ],
+  },
+  {
     time: "2026-12-01T16:35:45Z",
     title: "Story map: groundwork (nothing visible yet)",
     details: [
