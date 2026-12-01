@@ -93,6 +93,7 @@ export function VoiceQuestions({
   story,
   questions,
   hardSpots,
+  storySoFar,
   onDone,
   footer,
 }: {
@@ -100,6 +101,7 @@ export function VoiceQuestions({
   story: string;
   questions: OverallQuestion[];
   hardSpots: HardSpot[];
+  storySoFar?: string;
   onDone: (result: VoiceResult) => void;
   footer?: ReactNode; // extra links for the grown-ups' note
 }) {
@@ -173,7 +175,7 @@ export function VoiceQuestions({
         signedUrl: body.signedUrl,
         connectionType: "websocket",
         dynamicVariables: {
-          instructions: buildAgentPrompt({ language, story, questions, hardSpots }),
+          instructions: buildAgentPrompt({ language, story, questions, hardSpots, storySoFar }),
           first_message: agentFirstMessage(language, questions),
         },
         overrides: { agent: { language } },

@@ -145,3 +145,9 @@ test("midSentencePausedShare ignores pauses after a full stop", () => {
   ];
   assert.equal(midSentencePausedShare({ timeline, readingSeconds: 10 }, SETTINGS), 0.15);
 });
+
+test("buildAgentPrompt adds the story so far, without asking about it", () => {
+  const p = buildAgentPrompt({ language: "de", story: "Text.", questions: [], hardSpots: [], storySoFar: "Flocke found a baby owl." });
+  assert.ok(p.includes("WHAT HAPPENED BEFORE") && p.includes("Flocke found a baby owl.") && p.includes("Don't ask about it"));
+  assert.ok(!buildAgentPrompt({ language: "de", story: "Text.", questions: [], hardSpots: [] }).includes("WHAT HAPPENED BEFORE"));
+});

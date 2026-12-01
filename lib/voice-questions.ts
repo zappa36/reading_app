@@ -135,6 +135,7 @@ export function buildAgentPrompt(opts: {
   story: string;
   questions: OverallQuestion[];
   hardSpots: HardSpot[];
+  storySoFar?: string;
 }): string {
   const p = PHRASES[opts.language];
   const speak = opts.language === "de" ? "German" : "English";
@@ -151,13 +152,13 @@ export function buildAgentPrompt(opts: {
         .join("\n")
     : "There are no hard spots this time: skip part 2.";
   const total = opts.questions.length + opts.hardSpots.length;
+  const storyBlock = opts.storySoFar
+    ? `WHAT HAPPENED BEFORE THIS PART (for context only. Don't ask about it):\n${opts.storySoFar}\n\nTHE PART OF THE STORY THE CHILD JUST READ:\n\"\"\"\n${opts.story}\n\"\"\"`
+    : `THE STORY THE CHILD READ:\n\"\"\"\n${opts.story}\n\"\"\"`;
 
   return `You are a warm, patient reading buddy talking with a child of about 7 who has just read a short story aloud. Speak only ${speak}, in very short, simple sentences, slowly and kindly.
 
-THE STORY THE CHILD READ:
-"""
-${opts.story}
-"""
+${storyBlock}
 
 YOUR JOB: find out whether the child understood the story. Ask one question at a time and wait for the answer. Ask exactly these ${total} questions, nothing else, then say goodbye.
 
