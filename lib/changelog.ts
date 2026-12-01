@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T16:35:45Z",
+    title: "Story map: groundwork (nothing visible yet)",
+    details: [
+      "Behind the scenes, the story \u201cFlocke und die kleine Eule\u201d is written (7 stops, German and English, with the buddy's questions), and the app can now remember how far each reader got. The map and the new screens come next; the app looks the same for now.",
+      "You can read the story in content/journeys/flocke.md in the project.",
+    ],
+  },
+  {
     time: "2026-12-01T14:40:01Z",
     title: "Story map plan: landscape map, and the build plan",
     details: [
