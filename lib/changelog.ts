@@ -10,6 +10,17 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T17:16:32Z",
+    title: "The Speech test is now a story map",
+    details: [
+      "The first page is now \u201cStory map\u201d: the story \u201cFlocke und die kleine Eule\u201d across an illustrated landscape with 7 stops.",
+      "At each stop she reads the passage (one recording), the buddy asks a few questions about that stop, then stars and back to the map, where the next stop opens. The map remembers each reader's progress in this browser.",
+      "If the buddy can't run, a grown-ups' \u201cSkip the questions\u201d finishes the stop. Switching the Reader name shows that child's own journey. There is also an English version.",
+      "The old Mia readings are under \u201cEarlier speech tests\u201d at the bottom.",
+      "Still to come: the final questions at the big tree and the end celebration, and the results list for grown-ups.",
+    ],
+  },
+  {
     time: "2026-12-01T16:59:19Z",
     title: "Story map: the landscape is drawn (not shown yet)",
     details: [
