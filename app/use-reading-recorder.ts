@@ -38,7 +38,14 @@ export function useReadingRecorder(opts: {
     optsRef.current = opts;
   });
 
-  useEffect(() => () => recordingRef.current?.cancel(), []);
+  useEffect(
+    () => () => {
+      recordingRef.current?.cancel();
+      recordingRef.current = null;
+      if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
+    },
+    [],
+  );
 
   async function stop(text: string) {
     const rec = recordingRef.current;
@@ -91,7 +98,10 @@ export function useReadingRecorder(opts: {
       return;
     }
     setPhase("recording");
-    maxTimerRef.current = setTimeout(() => stop(textRef.current), optsRef.current.maxSeconds * 1000);
+    // Without text there is nothing to check against, so no automatic stop.
+    if (textRef.current) {
+      maxTimerRef.current = setTimeout(() => stop(textRef.current), optsRef.current.maxSeconds * 1000);
+    }
   }
 
   function cancel() {
