@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T14:33:20Z",
+    title: "Plan for the story map (not built yet)",
+    details: [
+      "Added the draft plan for turning the Speech test into a story journey: \u201cFlocke und die kleine Eule\u201d, 7 stops on a map, one or two stops a day, a buddy after every stop and a final buddy at the end.",
+      "Nothing changes in the app yet. The plan is in docs/superpowers/specs and waits for your approval.",
+    ],
+  },
+  {
     time: "2026-12-01T14:09:08Z",
     title: "Reading check in English",
     details: [
