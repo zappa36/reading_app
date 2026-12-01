@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T14:40:01Z",
+    title: "Story map plan: landscape map, and the build plan",
+    details: [
+      "The story map will use the illustrated landscape (Map A), on the green background; on phones the landscape scrolls sideways and opens at today's stop.",
+      "Added the step-by-step build plan. Nothing changes in the app yet.",
+    ],
+  },
+  {
     time: "2026-12-01T14:36:18Z",
     title: "Story map plan approved",
     details: [

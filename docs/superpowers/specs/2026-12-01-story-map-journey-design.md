@@ -12,9 +12,10 @@ how far she got and what comes next. The motivation is the point: wanting to rea
 
 ## Goals
 
-- The Speech test page (`/`) opens on a map of 7 stops (layout B from the Claude Design canvas: a
-  zigzag path of round place pictures, today's stop bigger with Flocke beside it, a card with today's
-  place). The story ends at the last stop.
+- The Speech test page (`/`) opens on a map of 7 stops (layout A from the Claude Design canvas: one
+  illustrated landscape with a river, waterfall, rope bridge, cave, snowy mountain and big tree, a
+  dotted path linking the stops, Flocke and the little owl at today's stop, and a bar below with
+  today's stop). The story ends at the last stop.
 - Each stop: one passage of about 80–120 German words (a few minutes at her pace), one recording,
   the same analysis as today (fluency, hard words), then **a buddy after every stop**, then a stars
   screen and back to the map.
@@ -94,14 +95,22 @@ owl home.
 
 ### Map (start screen)
 
+Layout A from the Claude Design canvas (the owner first picked B, then chose A):
+
 - Header as today (Lesebuddy, story title, "Stopp n von 7").
-- **Background: the green of mockup A's landscape (`#DCEFD3`)**, not the app's grey-blue page
-  background (the owner's choice). Cards (today's card) stay white.
-- Zigzag path of 7 round place pictures (mockup B). Finished stops: green tick. Today's stop: bigger,
-  blue ring, Flocke beside it. Later stops: faded, not tappable.
-- Today's card (right on desktop, above the path on phones): place picture, "Heute · Stopp n",
-  place name, teaser, big button ("Los geht's" for stop 1, "Weiterlesen" after).
-- After stop 7: the big tree shows a final-questions step ("Letzte Fragen"); after the final buddy
+- **One illustrated landscape** on the green of mockup A (`#DCEFD3`): flower meadow, forest, a river
+  coming down from the snowy mountain, under the rope bridge and over the waterfall, the cave and the
+  big tree, drawn with simple shapes like the mockup.
+- A dotted path links the 7 stops. Finished stops: green circle with a tick. Today's stop: bigger
+  blue circle with a halo, Flocke and the little owl standing next to it. Later stops: white circles
+  with a grey number, not tappable. Every stop has its place name on a label; the last stop shows a
+  star.
+- **Today's bar** under the map (white): the place picture, "Heute · Stopp n", the place name, the
+  teaser, and the big button ("Los geht's" for stop 1, "Weiterlesen" after). Tapping today's stop on
+  the map does the same as the button.
+- **Phones:** the landscape keeps a readable size and scrolls sideways; it opens scrolled to today's
+  stop. Today's bar sits under it.
+- After stop 7: the big tree becomes a final-questions step ("Letzte Fragen"); after the final buddy
   the map shows the journey as finished, with a celebration and a grown-ups' "Start the journey again".
 - A **For grown-ups** area on the map screen: Reader box (whose journey this is; defaults to the last
   reader), Deutsch/English, and the results (below).
@@ -165,7 +174,8 @@ screen.
 ## Left to the builder
 
 - Component structure, and how to share the child flow between the Reading check and the journey.
-- The place pictures (simple inline SVG like the mockup, one per place).
+- The landscape and the place pictures (simple inline SVG like mockup A, one small picture per place
+  for today's bar and the reading card).
 - Exact wording of grown-up texts, CSV column names, and the "story so far" line given to the buddy.
 - Tests: story texts (word counts per stop, every stop names its place, English for every part),
   progress logic (current stop, resume, start again), and the final buddy's inputs.
