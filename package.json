@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --hostname localhost",
     "lint": "eslint",
-    "test": "node --test lib/compare.test.ts lib/benchmarks.test.ts lib/journeys.test.ts lib/journey-progress.test.ts lib/journey-questions.test.ts lib/voice-questions.test.ts lib/review.test.ts app/api/transcribe/route.test.ts app/api/agent-session/route.test.ts"
+    "test": "node --test lib/compare.test.ts lib/benchmarks.test.ts lib/journeys.test.ts lib/journey-progress.test.ts lib/journey-questions.test.ts lib/journey-csv.test.ts lib/voice-questions.test.ts lib/review.test.ts app/api/transcribe/route.test.ts app/api/agent-session/route.test.ts"
   },
   "dependencies": {
     "@elevenlabs/client": "^1.38.0",

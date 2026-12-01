@@ -1383,6 +1383,24 @@ td {
 .table-wrap tr.selected {
   background: #e7eefc;
 }
+/* A heading row between groups (e.g. each start of the story journey), not a result to click. */
+.table-wrap tbody tr.run-row {
+  cursor: default;
+  background: none;
+}
+.table-wrap tr.run-row th {
+  padding-top: 16px;
+  font-weight: 500;
+  color: var(--muted);
+}
+/* The story map's results: the date on one line; a stop's name wraps like text. */
+.journey-results td:nth-child(2) {
+  white-space: nowrap;
+}
+.journey-results td button.link {
+  display: inline-block;
+  text-align: left;
+}
 .filter {
   display: flex;
   align-items: center;

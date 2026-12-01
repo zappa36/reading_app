@@ -1,7 +1,8 @@
 // Saved progress through a story journey. Pure logic (no browser APIs), so it can be tested in Node.
 
 import type { Attempt } from "./compare.ts";
-import { journeyById, type Journey } from "./journeys.ts";
+import { journeyById, stopText, type Journey } from "./journeys.ts";
+import type { StoryInfo } from "./reading-results.ts";
 import type { Language } from "./sentences.ts";
 import type { VoiceResult } from "./voice-questions.ts";
 
@@ -54,6 +55,17 @@ export function stopPhase(run: JourneyRun, index: number): "reading" | "question
   const s = run.stops[index];
   if (s.finishedAt !== null) return "done";
   return s.reading ? "questions" : "reading";
+}
+
+/**
+ * What a stop's reading is checked against: the stop's passage, the story's names and its questions.
+ * For a journey version that no longer exists, the text the child read (from the reading itself).
+ */
+export function stopStory(run: JourneyRun, index: number): StoryInfo {
+  const j = journeyById(run.journeyId, run.version);
+  return j
+    ? { text: stopText(j, index, run.language), names: j.names, questions: j.stops[index]?.questions.length ?? 0 }
+    : { text: run.stops[index]?.reading?.sentence ?? "", names: [], questions: 2 };
 }
 
 function withStop(run: JourneyRun, index: number, stop: StopRun): JourneyRun {

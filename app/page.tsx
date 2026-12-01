@@ -30,6 +30,7 @@ import { PageNav, Steps, TopBar } from "./ui";
 import { DoneCard, ReadingCard } from "./child-screens";
 import { PlacePicture, StoryMap } from "./story-map";
 import { EarlierSpeechTests } from "./earlier-attempts";
+import { JourneyResults } from "./journey-results";
 import { useReadingRecorder } from "./use-reading-recorder";
 
 // "final" is the final buddy after the last stop (not built yet).
@@ -304,8 +305,8 @@ export default function JourneyPage() {
           </p>
           {language === "en" && (
             <p className="muted small">
-              English is for trying the journey yourself: the story and the buddy are in English. Her journey in Deutsch
-              is saved separately.
+              English is for trying the journey yourself: the story and the buddy are in English. The child&apos;s
+              journey in Deutsch is saved separately.
             </p>
           )}
           {step.kind === "unavailable" && (
@@ -320,6 +321,11 @@ export default function JourneyPage() {
             </div>
           )}
         </section>
+
+        <JourneyResults
+          runs={runs.filter((r) => r.reader.trim() === reader.trim() && r.language === language)}
+          onChange={saveJourneyRun}
+        />
 
         <EarlierSpeechTests />
       </main>
