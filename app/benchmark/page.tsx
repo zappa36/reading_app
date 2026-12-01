@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   BENCHMARKS,
   fillHero,
@@ -17,10 +17,8 @@ import {
 } from "@/lib/benchmarks";
 import { deleteRun, getRuns, getServerRuns, saveRun, subscribeRuns } from "@/lib/benchmark-runs";
 import { getAttempts, getServerAttempts, subscribe as subscribeAttempts } from "@/lib/attempts";
-import { describeHardWord, keytermsFor, toCsv, type Attempt, type HardWord } from "@/lib/compare";
-import { startRecording, type Recording } from "@/lib/recorder";
+import { describeHardWord, toCsv, type HardWord } from "@/lib/compare";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
-import { transcribe } from "@/lib/transcribe-client";
 import {
   describeVoiceAnswers,
   midSentencePausedShare,
@@ -35,9 +33,10 @@ import { Timeline, TimelineLegend } from "../timeline";
 import { describeReview, hardPlaceResults, reviewAfterQuestions } from "@/lib/review";
 import { meaningOf, VoiceAnswers, VoiceQuestions } from "../voice-questions";
 import { Feedback, resultTiles } from "../feedback";
-import { PageNav, RecordBar, Stars, Steps, TopBar } from "../ui";
+import { PageNav, Steps, TopBar } from "../ui";
+import { DoneCard, ReadingCard } from "../child-screens";
+import { useReadingRecorder } from "../use-reading-recorder";
 
-type Phase = "idle" | "recording" | "checking";
 type View = "setup" | "reading" | "questions" | "done";
 
 const SEASON_LABEL = { autumn: "Autumn", winter: "Winter", spring: "Spring" } as const;
@@ -139,21 +138,12 @@ export default function ReadingCheckPage() {
   const [readerFilter, setReaderFilter] = useState("all");
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [level, setLevel] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
-  const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[][]>([]);
   // Questions by voice (the buddy) or by clicking (multiple choice, the fallback).
   const [askBy, setAskBy] = useState<"voice" | "click">("voice");
   // English for the parent is hidden at the start of every reading check: she
   // speaks English, so seeing it could help her understand the German.
   const [showEnglish, setShowEnglish] = useState(false);
-  const recordingRef = useRef<Recording | null>(null);
-  const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => recordingRef.current?.cancel(), []);
-
   const lastReader =
     (runs.length ? runs[runs.length - 1].reader : undefined) ??
     (attempts.length ? attempts[attempts.length - 1].reader : undefined) ??
@@ -167,6 +157,17 @@ export default function ReadingCheckPage() {
   const bench = run ? benchmarkOf(run) : undefined;
   const lang: Language = run ? runLanguage(run) : language;
   const say = CHILD[lang];
+
+  const recorder = useReadingRecorder({
+    lang,
+    maxSeconds: SETTINGS.benchmarkMaxRecordingSeconds,
+    onRecorded: (attempt) => {
+      if (!run) return;
+      const latest = getRuns().find((r) => r.id === run.id) ?? run;
+      saveRun({ ...latest, reading: attempt });
+    },
+  });
+  const phase = recorder.phase;
 
   function startRun() {
     const newRun: BenchmarkRun = {
@@ -189,65 +190,11 @@ export default function ReadingCheckPage() {
   function openRun(r: BenchmarkRun) {
     setActiveRunId(r.id);
     setSelectedId(r.id);
-    setError(null);
+    recorder.cancel();
     setShowEnglish(false);
     setPicked(r.answers.map(() => []));
     setAskBy(!r.voice && r.answers.some((a) => a !== null) ? "click" : "voice");
     setView(r.reading ? "questions" : "reading");
-  }
-
-  async function startReading() {
-    if (!bench) return;
-    setError(null);
-    setElapsed(0);
-    try {
-      recordingRef.current = await startRecording(
-        (lvl, secs) => {
-          setLevel(lvl);
-          setElapsed(secs);
-        },
-        LANGUAGES[lang].browserLang,
-        { browserRecognition: false },
-      );
-    } catch {
-      setError("Could not use the microphone. Allow microphone access in the browser and try again.");
-      return;
-    }
-    setPhase("recording");
-    maxTimerRef.current = setTimeout(stopReading, SETTINGS.benchmarkMaxRecordingSeconds * 1000);
-  }
-
-  async function stopReading() {
-    const rec = recordingRef.current;
-    if (!rec || !run || !bench) return;
-    recordingRef.current = null;
-    if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
-    setPhase("checking");
-    setLevel(0);
-
-    const result = await rec.stop();
-    const text = passageText(bench, run.heroName, lang);
-    const [scribeHints, scribePlain] = await Promise.all([
-      transcribe(result.audio, keytermsFor(text), lang),
-      transcribe(result.audio, [], lang),
-    ]);
-    const attempt: Attempt = {
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      language: lang,
-      sentenceIndex: 0,
-      sentence: text,
-      note: "",
-      recordingSeconds: result.recordingSeconds,
-      loudnessSpokenSeconds: result.loudnessSpokenSeconds,
-      scribeHints,
-      scribePlain,
-      browser: result.browser,
-    };
-    const latest = getRuns().find((r) => r.id === run.id) ?? run;
-    saveRun({ ...latest, reading: attempt });
-    if (!scribeHints.ok) setError(`Scribe could not check the reading: ${scribeHints.error}`);
-    setPhase("idle");
   }
 
   function choose(q: number, option: number) {
@@ -276,10 +223,7 @@ export default function ReadingCheckPage() {
   }
 
   function leaveRun() {
-    recordingRef.current?.cancel();
-    recordingRef.current = null;
-    if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
-    setPhase("idle");
+    recorder.cancel();
     setActiveRunId(null);
     setView("setup");
   }
@@ -347,35 +291,16 @@ export default function ReadingCheckPage() {
       <>
         <TopBar middle={<Steps steps={say.steps} current={0} lang={lang} />}>{grownUps}</TopBar>
         <main className="child">
-          <section className={`story-card${phase === "recording" ? " recording" : ""}`}>
-            <div className="passage" lang={lang}>
-              {paragraphsIn(bench, lang).map((p, i) => (
-                <p key={i}>{fillHero(p, run.heroName)}</p>
-              ))}
-            </div>
-            <RecordBar
-              phase={phase}
-              level={level}
-              elapsed={elapsed}
-              lang={lang}
-              onStart={startReading}
-              onStop={stopReading}
-              error={error}
-            >
-              {read && phase === "idle" ? (
-                <button className="record" onClick={() => setView("questions")} lang={lang}>
-                  {say.next}
-                </button>
-              ) : undefined}
-            </RecordBar>
-          </section>
-          {read && phase === "idle" && (
-            <p className="center-text small" lang="en">
-              <button className="link" onClick={() => saveRun({ ...run, reading: null })}>
-                Record the reading again
-              </button>
-            </p>
-          )}
+          <ReadingCard
+            paragraphs={paragraphsIn(bench, lang).map((p) => fillHero(p, run.heroName))}
+            lang={lang}
+            recorder={recorder}
+            text={passageText(bench, run.heroName, lang)}
+            read={read}
+            nextLabel={say.next}
+            onNext={() => setView("questions")}
+            onRedo={() => saveRun({ ...run, reading: null })}
+          />
           {showEnglish && lang !== "en" && (
             <section className="parent-english-text" lang="en" aria-label="English for the grown-up">
               {bench.paragraphs.map((p, i) => (
@@ -395,19 +320,14 @@ export default function ReadingCheckPage() {
         <TopBar middle={<Steps steps={say.steps} current={run.voice ? 2 : 1} lang={lang} />}>{grownUps}</TopBar>
         <main className="child">
           {run.voice ? (
-            <section className="card done-card">
-              <Stars />
-              <h1 lang={lang}>{say.wellDone}</h1>
-              <p className="voice-sub" lang={lang}>
-                {say.allDone}
-              </p>
-              <button className="record" onClick={finishRun} lang={lang}>
-                {say.done}
-              </button>
-              <p className="muted small" lang="en">
-                For grown-ups: all questions are done. Press {say.done} to see the results.
-              </p>
-            </section>
+            <DoneCard
+              lang={lang}
+              title={say.wellDone}
+              sub={say.allDone}
+              button={say.done}
+              onButton={finishRun}
+              note={`For grown-ups: all questions are done. Press ${say.done} to see the results.`}
+            />
           ) : (
             <VoiceQuestions
               language={lang}
