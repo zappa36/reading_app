@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T17:49:42Z",
+    title: "Story map: results for grown-ups",
+    details: [
+      "Under the map, \u201cFor grown-ups\u201d now lists each stop the child has read, with the date, words per minute, whether it was understood and the number of hard words. Click a stop to see its results page with the four tabs.",
+      "When the journey is finished, the answers to the final questions appear as their own entry.",
+      "\u201cExport CSV\u201d downloads one row per stop for the current reader and language.",
+    ],
+  },
+  {
     time: "2026-12-01T17:25:24Z",
     title: "Story map: leaving during the questions pauses the stop",
     details: [
