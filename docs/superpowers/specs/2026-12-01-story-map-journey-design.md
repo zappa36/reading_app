@@ -116,6 +116,9 @@ The Reading check's child flow, unchanged in look:
 3. Stars screen ("Super gemacht!") with "Zur Karte" (back to the map), where the next stop is now
    unlocked.
 
+- **No daily limit** (decided with the owner): after each stop she is back on the map and can go on
+  to the next stop if she wants; the grown-up decides when it's enough for the day.
+
 - **If the buddy can't run** (no microphone, connection problem): a grown-ups' "Skip the questions"
   finishes the stop without them; the stop is marked "questions skipped".
 - Leaving mid-stop keeps whatever was saved (a recording without questions resumes at the questions).

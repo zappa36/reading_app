@@ -10,6 +10,13 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T14:34:04Z",
+    title: "Story map plan: no daily limit",
+    details: [
+      "The plan now says there is no limit of stops per day: after each stop she's back on the map and can carry on; you decide when it's enough. Still only a plan, nothing changes in the app.",
+    ],
+  },
+  {
     time: "2026-12-01T14:33:20Z",
     title: "Plan for the story map (not built yet)",
     details: [
