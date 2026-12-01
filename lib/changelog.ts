@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T17:25:24Z",
+    title: "Story map: leaving during the questions pauses the stop",
+    details: [
+      "If you press \u201cBack to the map\u201d while the buddy is asking questions, the stop now stays open: next time it starts with the questions again. Before, it counted the stop as finished with only some answers.",
+      "The old Mia readings under \u201cEarlier speech tests\u201d can only be looked at now, not changed.",
+    ],
+  },
+  {
     time: "2026-12-01T17:16:32Z",
     title: "The Speech test is now a story map",
     details: [
