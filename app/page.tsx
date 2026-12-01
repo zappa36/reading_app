@@ -5,7 +5,7 @@
 // about it, a stars screen, then back to the map. Progress is saved per reader
 // and language in this browser (lib/journey-runs.ts).
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { analyse, type Attempt } from "@/lib/compare";
 import { FLOCKE, journeyById, stopText } from "@/lib/journeys";
 import {
@@ -110,6 +110,10 @@ export default function JourneyPage() {
   // The stars screen after a stop (the run has already moved on to the next stop).
   const [showDone, setShowDone] = useState(false);
   const [showEnglish, setShowEnglish] = useState(false);
+  // Each opening of a stop is a visit. Leaving is a pause: an answer that arrives after leaving (the buddy
+  // ends when its screen closes) belongs to an old visit and doesn't finish the stop.
+  const [visit, setVisit] = useState(0);
+  const visitOnScreen = useRef(0); // 0 = on the map
 
   const reader = readerInput ?? lastReaderOf(runs, checks, attempts);
   const run = latestRun(runs, reader, language) ?? null;
@@ -137,19 +141,22 @@ export default function JourneyPage() {
       saveJourneyRun(current);
     }
     recorder.cancel();
+    visitOnScreen.current = visit + 1;
+    setVisit(visit + 1);
     setShowEnglish(false);
     setShowDone(false);
     setAtQuestions(stopPhase(current, step.index) === "questions");
     setView("stop");
   }
 
-  function finishStop(index: number, voice: VoiceResult | null) {
-    if (!run) return;
+  function finishStop(index: number, voice: VoiceResult | null, fromVisit: number) {
+    if (!run || fromVisit !== visitOnScreen.current) return;
     updateRun(run.id, (r) => (r.stops[index].finishedAt ? r : withStopDone(r, index, voice, new Date())));
     setShowDone(true);
   }
 
   function backToMap() {
+    visitOnScreen.current = 0;
     recorder.cancel();
     setShowDone(false);
     setAtQuestions(false);
@@ -186,15 +193,15 @@ export default function JourneyPage() {
       const buddy = stopBuddy(journey, index, language, analyse(stop.reading, SETTINGS).hardWords ?? []);
       screen = (
         <VoiceQuestions
-          key={`${run.id}-${index}`}
+          key={`${run.id}-${index}-${visit}`}
           language={language}
           story={buddy.story}
           storySoFar={buddy.storySoFar}
           questions={buddy.questions}
           hardSpots={buddy.hardSpots}
-          onDone={(voice) => finishStop(index, voice)}
+          onDone={(voice) => finishStop(index, voice, visit)}
           footer={
-            <button className="link" onClick={() => finishStop(index, null)}>
+            <button className="link" onClick={() => finishStop(index, null, visit)}>
               Skip the questions
             </button>
           }

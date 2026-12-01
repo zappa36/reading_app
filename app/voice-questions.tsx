@@ -351,7 +351,7 @@ export function ResultChip({ result }: { result: VoiceAnswerResult }) {
   );
 }
 
-/** Each spoken answer with the buddy's result, which the parent can change. */
+/** Each spoken answer with the buddy's result, which the parent can change (read-only without `onChange`). */
 export function VoiceAnswers({
   voice,
   overallQuestions,
@@ -360,14 +360,14 @@ export function VoiceAnswers({
 }: {
   voice: VoiceResult;
   overallQuestions: number;
-  onChange: (v: VoiceResult) => void;
+  onChange?: (v: VoiceResult) => void;
   onRedo?: () => void;
 }) {
   const s = summariseVoice(voice, SETTINGS, overallQuestions);
   const english = voice.language === "en";
 
   function setResult(i: number, result: VoiceAnswerResult) {
-    onChange({
+    onChange?.({
       ...voice,
       answers: voice.answers.map((a, j) => (j === i ? { ...a, result, changedByParent: true } : a)),
     });
@@ -375,7 +375,9 @@ export function VoiceAnswers({
 
   return (
     <div className="voice-results">
-      <p className="muted">The buddy judged each answer. If you disagree, change the result: the scores update.</p>
+      <p className="muted">
+        The buddy judged each answer.{onChange ? " If you disagree, change the result: the scores update." : ""}
+      </p>
       <ol className="voice-answers">
         {voice.answers.map((a, i) => (
           <li key={i}>
@@ -384,16 +386,18 @@ export function VoiceAnswers({
                 <span className="tag">{KIND_LABEL[a.kind]}</span>
                 <ResultChip result={a.result} />
               </span>
-              <label className="small muted change">
-                Change
-                <select value={a.result} onChange={(e) => setResult(i, e.target.value as VoiceAnswerResult)}>
-                  {(Object.keys(RESULT_LABEL) as VoiceAnswerResult[]).map((r) => (
-                    <option key={r} value={r}>
-                      {RESULT_LABEL[r]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {onChange && (
+                <label className="small muted change">
+                  Change
+                  <select value={a.result} onChange={(e) => setResult(i, e.target.value as VoiceAnswerResult)}>
+                    {(Object.keys(RESULT_LABEL) as VoiceAnswerResult[]).map((r) => (
+                      <option key={r} value={r}>
+                        {RESULT_LABEL[r]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
             <p>
               <span className="muted">Asked:</span> <span lang={voice.language}>{a.question || a.target}</span>
@@ -405,7 +409,7 @@ export function VoiceAnswers({
             </p>
             <p className="muted small">
               {a.reason}
-              {a.changedByParent && " · Result changed by you."}
+              {a.changedByParent && (onChange ? " · Result changed by you." : " · Result changed by a grown-up.")}
             </p>
           </li>
         ))}

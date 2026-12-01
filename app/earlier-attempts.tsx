@@ -19,7 +19,7 @@ import { Timeline, TimelineLegend } from "./timeline";
 import { describeReview, hardPlaceResults, reviewAfterQuestions } from "@/lib/review";
 import { meaningOf, VoiceAnswers } from "./voice-questions";
 import { Feedback, resultTiles } from "./feedback";
-import { getAttempts, getServerAttempts, subscribe, updateAttempt } from "@/lib/attempts";
+import { getAttempts, getServerAttempts, subscribe } from "@/lib/attempts";
 
 function fmt(n: number | null | undefined, digits = 1): string {
   return n == null ? "–" : n.toFixed(digits);
@@ -409,11 +409,7 @@ function AttemptDetails({ attempt: a, number }: { attempt: Attempt; number: numb
         lang={a.language}
         answers={
           a.voice ? (
-            <VoiceAnswers
-              voice={a.voice}
-              overallQuestions={story.questions.length}
-              onChange={(voice) => updateAttempt(a.id, { voice })}
-            />
+            <VoiceAnswers voice={a.voice} overallQuestions={story.questions.length} />
           ) : null
         }
         answersCount={a.voice?.answers.length ?? 0}
