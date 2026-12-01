@@ -1,8 +1,9 @@
 # German Reading Buddy
 
-The full concept is in [SPEC.md](SPEC.md). Built so far: **Milestone 1, the speech test page**.
-It shows how well speech-to-text understands a child reading German aloud,
-before the real app is built.
+The full concept is in [SPEC.md](SPEC.md). Built so far: **Milestone 1**. It began as a speech
+test (how well speech-to-text understands a child reading German aloud, before the real app is
+built) and is now the **Story map**: a story she reads stop by stop across a map, with a voice
+buddy asking about each stop. There is also a **Reading check** page for the benchmark texts.
 
 ## Run it on your PC
 
@@ -16,14 +17,16 @@ You need [Node.js](https://nodejs.org) 22 or newer and an ElevenLabs API key.
 
 ## Use it on a phone or tablet
 
-The app works on phones and tablets too: the text, buttons and results fit the screen, and on
-the Reading check the Record / Stop button stays at the bottom of the screen while she reads.
+The app works on phones and tablets too: the text, buttons and results fit the screen, the story
+map scrolls sideways and opens at today's stop, and on the Reading check the Record / Stop button
+stays at the bottom of the screen while she reads.
 
 - Open the app's **Vercel address** on the phone (Chrome on Android, Safari on iPhone) and allow
   the microphone. Browsers only allow the microphone on a secure (https) address, so the
   `npm run dev` version on your PC can't be used from a phone.
-- Results are kept in each browser separately: reading checks done on the phone are listed on the
-  phone, not on the PC. Use **Export CSV** to keep them together.
+- Progress and results are kept in each browser separately: a journey started on the phone
+  continues on the phone, not on the PC, and reading checks done on the phone are listed there.
+  Use **Export CSV** to keep the results together.
 - iPhones record in a different audio format (mp4) from Chrome (webm); the app handles both,
   but it has only been tested in Chrome so far.
 
@@ -32,29 +35,61 @@ the Reading check the Record / Stop button stays at the bottom of the screen whi
 The child's screens show only the story and one big German button per step (Vorlesen, Stopp,
 Fragen starten, Fertig), with a step bar (Lesen → Fragen → Fertig) and a friendly buddy face
 that is blue while it talks and green while it listens. The grown-ups' controls (Show English,
-Stop the reading check) sit in the top bar. The results for grown-ups have four tabs:
-**Overview** (a one-line summary, four result tiles, what went well, next steps), **What to work
-on**, **Answers** and **Reading** (word timings, hard words, playback). Fonts: Lexend for reading,
-Fredoka for headings; both are served from the site itself, not from Google. The designs are on
-a Claude Design canvas (private to the owner).
+Back to the map, Stop the reading check) sit in the top bar. The results for grown-ups have four
+tabs: **Overview** (a one-line summary, four result tiles, what went well, next steps), **What to
+work on**, **Answers** and **Reading** (word timings, hard words, playback). Fonts: Lexend for
+reading, Fredoka for headings; both are served from the site itself, not from Google. The designs
+are on a Claude Design canvas (private to the owner).
 
-## What the page does
+## The story map
 
-She reads a short story (Mia the little unicorn, six sentences) aloud in one go, then a voice
-buddy asks her a few questions about it (see **Questions by voice** below). The recording goes to:
+The first page (`/`, **Story map**) is the story "Flocke und die kleine Eule": after a stormy
+night Flocke, a small white unicorn, finds a baby owl that fell out of its nest and brings it home
+to the big old tree beyond the snowy mountain. The story is split into 7 stops on an illustrated
+landscape (flower meadow, forest, waterfall, rope bridge, cave, snowy mountain, big tree). She
+reads one or two stops a day; the map shows how far she got and what comes next.
 
-- **Scribe with hints**: ElevenLabs Scribe (`scribe_v3`), in the page's language,
-  with Italian as a second language and the text's words as key terms.
-- **Scribe, no hints**: the same without key terms. If only the hinted score is
-  high, the hints are covering up misread words.
-- **Browser**: Chrome's built-in recognition (de-DE or en-US). Chrome sends this audio
-  to Google.
+How a journey works:
 
-A **Deutsch / English** switch at the top changes the text and the language both
-services listen for. The English text is a translation of the German one, so a
-parent who doesn't read German can try the page.
+1. The map shows today's stop, with Flocke and the little owl next to it, and a bar under the map
+   with the place and a short teaser. She presses **Los geht's** (from stop 2: **Weiterlesen**).
+2. She reads the stop's passage (about 110 words) aloud in one go: **Vorlesen**, then **Stopp**
+   (up to 4 minutes). **Record the reading again** is there if something went wrong.
+3. **Weiter zu den Fragen →**: the voice buddy asks the stop's 2 questions, then up to 2 about
+   places where her reading was hard (see **Questions by voice** below).
+4. Stars ("Super gemacht!") and **Zur Karte**: the stop gets a tick and the next one opens. There
+   is no daily limit; you decide when it's enough for the day.
+5. After stop 7 the big tree becomes **Letzte Fragen**: the buddy asks 3 questions about the
+   whole story (tell it briefly, who helped on the way, why Flocke made the journey). Then a
+   celebration ("Ihr habt es geschafft!"), and the map shows the journey as finished, with a star
+   on the big tree.
 
-Each attempt shows:
+- **Progress is saved in this browser, for each reader and language.** The **Reader** box under
+  the map chooses whose journey it shows (it starts with the last reader). A reload or a closed
+  tab keeps her place: a stop she has read but not answered starts at the questions next time.
+  **Back to the map** during the questions pauses the stop: the questions start again next time.
+- **If the buddy can't run** (no microphone, a connection problem), **Skip the questions** under
+  the buddy goes on without them (the stop, or at the end the journey, is finished); the results
+  show "skipped".
+- **Start the journey again** appears under For grown-ups once the journey is finished. It starts a
+  new journey at stop 1; the finished journey's results stay in the list.
+- **Deutsch / English:** English lets a parent try the journey: the story and the buddy are in
+  English, and it is saved separately from her German journey. During her German reading, the
+  grown-ups' **Show English** shows the English text under the story.
+
+**Results for grown-ups**, under the map: each stop she has read, with the date, words per minute,
+whether she understood it and the number of possible hard words, and the final questions as their
+own entry. Click one to open its results with the four tabs (see **The look**). **Export CSV**
+downloads one row per stop.
+
+Each reading goes to:
+
+- **Scribe with hints**: ElevenLabs Scribe (`scribe_v3`), in the journey's language, with Italian
+  as a second language and the passage's words as key terms.
+- **Scribe, no hints**: the same without key terms. If only the hinted score is high, the hints
+  are covering up misread words.
+
+Each stop's results show:
 
 - **Understanding: questions by voice** (see below).
 - **Fluency**, the main reading measure: a timeline with one block per word, as wide as the time it
@@ -62,24 +97,31 @@ Each attempt shows:
   second, the share of time spent in pauses over 1 second, and the longest pause. Timings come
   from Scribe with hints, which finds the most words.
 - **Possible hard words:** slow words, words the reader stopped before, and words Scribe
-  without hints didn't recognise.
+  without hints didn't recognise. Names (Flocke) are never asked about.
 - **Finished reading?:** Scribe with hints heard most of the words, including the last one.
   A loudness timer (no AI) is shown as the backup check if Scribe fails.
 - **Words heard by the speech recognition:** the words each service heard (green) and missed
   (red). This is not a reading score: it shows whether the words were said, not whether they
   were understood.
 
-All attempts are listed in a table with a CSV export (including every word's timing).
+**Earlier speech tests:** before the story map, this page was a speech test with one short story
+(Mia the little unicorn, six sentences) that also compared Chrome's built-in speech recognition.
+Those readings are still listed, read-only, in the collapsed **Earlier speech tests** section at
+the bottom of the page, with their results and a CSV export.
 
 ## Questions by voice
 
 After reading, press **▶ Fragen starten** (or **▶ Start the questions** in English). A voice
 buddy (an ElevenLabs voice agent) asks out loud:
 
-1. two questions about the whole story, the same for every child: "Tell me briefly what
-   happens" and one "why" question. These catch reading fast without understanding;
-2. up to three questions about the places where the reading was hard: what a hard word means,
-   or a simple question about a hard sentence.
+1. two questions about what she just read (on the story map, that stop; on the Reading check, the
+   whole text), the same for every child: what happens, and one "why" or "how" question. These
+   catch reading fast without understanding;
+2. up to two (story map) or three (Reading check) questions about the places where the reading
+   was hard: what a hard word means, or a simple question about a hard sentence.
+
+At the end of the story map, the final buddy asks 3 questions about the whole story, with no
+hard places.
 
 The child answers by talking, in German, Italian or English. The buddy judges each answer
 (right, partly or not yet) with a short reason in English, and never tells the child whether an
@@ -98,7 +140,8 @@ weren't answered right, sentences to read again together, words to explain, read
   short-lived signed link (`/api/agent-session`), so the agent can't be used by anyone else.
 - The agent records no audio, and ElevenLabs deletes the written conversation after 30 days.
 - The agent is set up by `scripts/setup-agent.mjs` (run it again after changing its settings).
-  The story, questions and rules it gets are written in `lib/voice-questions.ts`.
+  The rules it gets are written in `lib/voice-questions.ts`; the story map's story and questions
+  are in `lib/journeys.ts`, the Reading check's in `lib/benchmarks.ts`.
   `scripts/try-agent.mjs` runs a pretend child against it (text only) and prints the
   conversation and the results, to check its behaviour after a change:
   `ELEVENLABS_API_KEY=... node scripts/try-agent.mjs`
@@ -108,8 +151,10 @@ weren't answered right, sentences to read again together, words to explain, read
 ## Testing with different children
 
 Both pages have a **Reader** box: type the child's first name or a nickname before they read.
-It keeps the last name you used, so you only change it when the child changes. The tables
-show who read each time, a **Show** menu filters them by reader, and the CSV includes the name.
+It keeps the last name you used, so you only change it when the child changes. On the story map
+each child has their own journey: the Reader box chooses whose map and results are shown. On the
+Reading check, the table shows who read each time, a **Show** menu filters it by reader, and the
+CSV includes the name.
 
 Names and results stay in the browser on that device. The recordings go to ElevenLabs to be
 transcribed, so ask the other children's parents before testing with them.
@@ -137,20 +182,26 @@ was pushed, and shows which version is live.
 
 ## Change the text
 
-Edit [`lib/sentences.ts`](lib/sentences.ts) (the German and English texts, and the spoken questions with what a
-right answer must contain). The "finished" share, the slow-word factor, the pause length, when a
-reading counts as flowing, when the story counts as understood and the backup loudness check are
-set there too.
+- **The story map's story** is in [`lib/journeys.ts`](lib/journeys.ts): the German and English text of each
+  stop, the teasers on the map, and the buddy's questions with what a right answer must contain.
+  A readable copy for you and the teacher is in [`content/journeys/flocke.md`](content/journeys/flocke.md); keep the two
+  the same (a test checks the German text). Once a child has read the story, don't edit it: add
+  a new version. Journeys started on the old version then ask to be started again.
+- **The settings** are in [`lib/sentences.ts`](lib/sentences.ts): the "finished" share, the slow-word factor, the
+  pause length, when a reading counts as flowing, when the story counts as understood, the
+  recording limits and the backup loudness check. The old Mia story is there too, for the earlier
+  speech tests.
 
 ## Privacy
 
 - Audio is never saved. The server forwards it to ElevenLabs and keeps nothing. The voice
   buddy's conversations aren't recorded either (see Questions by voice).
   Playback uses a copy in browser memory that's replaced by the next recording.
-- Results (text and numbers only) are kept in this browser's local storage until you press Clear.
+- Results and journey progress (text and numbers only) are kept in this browser's local storage.
 - ElevenLabs keeps request logs by default; their zero-retention mode is for enterprise
   customers only. Check this before opening the app to other families.
 
 ## Tests
 
-`npm test` runs the word-matching, timing, spoken-questions and server-route tests.
+`npm test` runs the word-matching, timing, spoken-questions, story journey (texts, progress,
+the buddy's inputs, CSV) and server-route tests.

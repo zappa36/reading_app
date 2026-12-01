@@ -84,8 +84,12 @@ export function withStopDone(run: JourneyRun, index: number, voice: VoiceResult 
   return withStop(run, index, done);
 }
 
-export function withFinal(run: JourneyRun, voice: VoiceResult, now: Date): JourneyRun {
-  return { ...run, final: voice, finishedAt: now.toISOString() };
+/** Finishes the journey: the final buddy's answers, or null when a grown-up skipped the final questions. */
+export function withFinal(run: JourneyRun, voice: VoiceResult | null, now: Date): JourneyRun {
+  const done: JourneyRun = { ...run, finishedAt: now.toISOString() };
+  if (voice) done.final = voice;
+  else delete done.final;
+  return done;
 }
 
 export function latestRun(runs: JourneyRun[], reader: string, language: Language): JourneyRun | undefined {

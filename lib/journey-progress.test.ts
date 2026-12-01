@@ -43,6 +43,14 @@ test("a new run starts at stop 1 and walks through the stops, then the final bud
   assert.deepEqual(nextStep(run), { kind: "finished" });
   assert.ok(run.finishedAt);
 });
+test("skipping the final questions finishes the journey without final answers", () => {
+  let run = newJourneyRun(FLOCKE, "", "de", "r", now);
+  for (let i = 0; i < 7; i++) run = withStopDone(withReading(run, i, attempt), i, voice, now);
+  run = withFinal(run, null, now);
+  assert.equal(run.final, undefined);
+  assert.equal(run.finishedAt, now.toISOString());
+  assert.deepEqual(nextStep(run), { kind: "finished" });
+});
 test("skipping the questions finishes the stop and unlocks the next", () => {
   const run = withStopDone(withReading(newJourneyRun(FLOCKE, "", "de", "r", now), 0, attempt), 0, null, now);
   assert.equal(run.stops[0].questionsSkipped, true);

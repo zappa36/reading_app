@@ -1,6 +1,6 @@
 # German Reading Buddy – Concept
 
-Nov 23, 2026 · Vincenzo · updated Nov 27, 2026 after the first speech test, and Nov 29, 2026 with spoken questions
+Nov 23, 2026 · Vincenzo · updated Nov 27, 2026 after the first speech test, Nov 29, 2026 with spoken questions, and Dec 1, 2026 with the story map
 
 ## Goal
 
@@ -84,7 +84,7 @@ Every tap, and how far through the steps she went, is saved for the parent view.
 
 ## Questions and answers
 
-Reading the words is not understanding them: on the speech test, a parent who doesn't speak German read the German story and got 100% "words recognised". So understanding is checked separately, by talking.
+Reading the words is not understanding them: on the first speech test, a parent who doesn't speak German read the German story and got 100% "words recognised". So understanding is checked separately, by talking.
 
 **Spoken questions (the main understanding check).** After the story, the hero asks 3–5 short questions out loud and she answers by talking (an ElevenLabs voice agent; see Voice):
 
@@ -204,12 +204,13 @@ Where the line between fluent and not fluent lies is hard to define for children
 
 Test speech recognition on her voice before building anything else: it decides how strict the "reads first" check can be.
 
-- **The test:** record her reading 3–4 sentences from a 2nd-grade text and run them through ElevenLabs Scribe, with the browser's built-in speech recognition as a comparison. Count how many words each gets right.
+- **The test:** the first speech test recorded her reading a short story (six sentences, Mia the little unicorn) and ran it through ElevenLabs Scribe, with the browser's built-in speech recognition as a comparison, counting how many words each got right.
+- **The story map (the test site's first page since Dec 1, 2026):** the speech test became a reading journey, to make reading more engaging. The story "Flocke und die kleine Eule" is told in 7 stops on an illustrated map, one place per stop (meadow, forest, waterfall, rope bridge, cave, snowy mountain, big tree). At each stop she reads one passage of about 110 words in one recording (Scribe only, with and without hints), the voice buddy asks the stop's 2 questions and up to 2 about her hard places, then stars and back to the map, where the next stop opens. She reads one or two stops a day. After the last stop a final buddy asks 3 questions about the whole story, then a celebration; a grown-up can start the journey again. Progress is saved per reader and language in the browser. Each stop's results, the final answers and a CSV export are under the map for parents; the Mia readings stay viewable, read-only, as "Earlier speech tests". Design: [`docs/superpowers/specs/2026-12-01-story-map-journey-design.md`](docs/superpowers/specs/2026-12-01-story-map-journey-design.md); the story for review: [`content/journeys/flocke.md`](content/journeys/flocke.md).
 - **Tuning Scribe for her:** send the page's words as key terms, and set Italian as a secondary language, since Italian is her first language and may colour how she reads German.
 - **First test results (milestone 1):** on the first real try, Scribe recognised most words while Chrome's built-in recognition got none. Confirm over more tries, but plan on Scribe only.
 - **Scribe's job is to find the words and time them, not to judge pronunciation.** Scribe knows German well and quietly corrects small slips (an "a" for "ä", a wrong ending), even without hints. For a comprehension app that is fine: what matters is whether she read fluently.
 - **Two Scribe runs on every page,** at the same time:
-  - *With the page's words as hints: did she finish, and when was each word said?* Help unlocks when it heard most of the page's words (80% to start), including the last one. The hints let Scribe find more of the words, even sounded-out ones, so all timings come from this run. In the speech test, "Ku… chen" read in two pieces came back as one word lasting 1.8 s, so it was flagged as slow.
+  - *With the page's words as hints: did she finish, and when was each word said?* Help unlocks when it heard most of the page's words (80% to start), including the last one. The hints let Scribe find more of the words, even sounded-out ones, so all timings come from this run. In the first speech test, "Ku… chen" read in two pieces came back as one word lasting 1.8 s, so it was flagged as slow.
   - *Without hints: a minor clue.* Words it doesn't recognise are added to the possible hard words.
 - **Fluency, per word:** each word's time per syllable, compared with her own usual pace in the same sentence. A word much slower than her usual pace (2× to start) is slow. A gap before a word longer than 1 second is a pause. A pause right after the end of a sentence (. ! ?) is normal reading: it counts toward pause time but doesn't make the next word a hard word.
 - **Fluency, per sentence:** words per minute, syllables per second, the share of reading time spent in pauses, and the longest pause.
@@ -217,7 +218,7 @@ Test speech recognition on her voice before building anything else: it decides h
 - **Reading a word is not knowing it:** German spelling is regular, so she can read a word fluently without knowing what it means. Hard words from her reading are one clue; her word taps and the questions after the story are the others.
 - **"Words recognised" is not a reading score:** it shows whether each word was said, not whether it was understood. Someone who doesn't speak German can score 100% by sounding the words out. The test site shows it last, as "words heard".
 - **Spoken questions (ElevenLabs Agents):** one agent, set up by `scripts/setup-agent.mjs`. For every conversation the app sends the story, the questions and the hard places as the agent's instructions (dynamic variables); the agent reports each result to the page through a `record_answer` tool and ends with `end_call`. Only the app can start a conversation, with a short-lived signed link from its server; the agent can't be called directly. It waits patiently (a child needs time to answer), speaks a little slower than normal, and a conversation lasts at most 5 minutes. `scripts/try-agent.mjs` runs a simulated child against it (text only) to check its behaviour after changing the instructions.
-- **Check the timings:** Scribe's word timings are estimates. In the speech test, compare the word timeline with the playback before relying on it. Never interrupt her mid-sentence: hard words are offered after the page.
+- **Check the timings:** Scribe's word timings are estimates. On the test site, compare the word timeline with the playback before relying on it. Never interrupt her mid-sentence: hard words are offered after the page.
 - **Not measured yet:** intonation and phrasing, the other half of fluency.
 - **Fallback:** if Scribe fails, a loudness timer unlocks help once she has spoken for a set share of the page's expected reading time.
 - **The hero's voice:** ElevenLabs text-to-speech, with a friendly, slow German voice for the hero and an Italian voice for the last help step. Generate each story's audio once and cache it in Supabase Storage, so replays cost nothing.
@@ -288,7 +289,7 @@ Keep dependencies updated with Dependabot on the GitHub repo, and add a security
 
 Build one milestone at a time, and test each with her before starting the next. Export this doc as Markdown, put it in the repo as the spec, and point Claude Code at one milestone per session.
 
-1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it, a **Reading check** page for the benchmark texts, so benchmark readings can start before the real app exists, and the **spoken questions** after reading on both pages.)*
+1. **Speech test page:** record, transcribe, compare services. Decide whether word checking is possible. *(Built. It also has an English mode, so parents can try it, a **Reading check** page for the benchmark texts, so benchmark readings can start before the real app exists, and the **spoken questions** after reading on both pages. Since Dec 1, 2026 the speech test page is the **story map**: "Flocke und die kleine Eule" in 7 stops, read one or two a day, with a voice buddy after each stop and at the end (see Voice).)*
 2. **Setup:** Next.js on Vercel, Supabase project, parent login, child profiles (including birth month and year, school year, native language, school type, German as first or partner language, and when German reading started), PIN.
 3. **Story engine:** a server route that calls Claude and returns the story JSON, saved in Supabase.
 4. **Reading screen:** pages, the Scribe checks (did she finish, word timings and fluency), help locked until she has read the page, word help with her hard words first, chunking.

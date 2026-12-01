@@ -1383,8 +1383,9 @@ td {
 .table-wrap tr.selected {
   background: #e7eefc;
 }
-/* A heading row between groups (e.g. each start of the story journey), not a result to click. */
-.table-wrap tbody tr.run-row {
+/* A heading row between groups (e.g. each start of the story journey), or a row with nothing to open. */
+.table-wrap tbody tr.run-row,
+.table-wrap tbody tr.static-row {
   cursor: default;
   background: none;
 }

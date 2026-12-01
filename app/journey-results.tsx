@@ -136,6 +136,15 @@ export function JourneyResults({ runs, onChange }: { runs: JourneyRun[]; onChang
                         <td>–</td>
                       </tr>
                     )}
+                    {!run.final && run.finishedAt && (
+                      <tr className="static-row">
+                        <td>Final questions</td>
+                        <td>{dateOf(run.finishedAt)}</td>
+                        <td>–</td>
+                        <td>skipped</td>
+                        <td>–</td>
+                      </tr>
+                    )}
                   </tbody>
                 );
               })}

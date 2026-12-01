@@ -2,8 +2,9 @@
 
 // The story journey "Flocke und die kleine Eule": a map of 7 stops. At each
 // stop the child reads one passage aloud (one recording), the voice buddy asks
-// about it, a stars screen, then back to the map. Progress is saved per reader
-// and language in this browser (lib/journey-runs.ts).
+// about it, a stars screen, then back to the map. After the last stop the final
+// buddy asks about the whole story, then a celebration. Progress is saved per
+// reader and language in this browser (lib/journey-runs.ts).
 
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { analyse, type Attempt } from "@/lib/compare";
@@ -13,13 +14,14 @@ import {
   newJourneyRun,
   nextStep,
   stopPhase,
+  withFinal,
   withReading,
   withStopDone,
   type JourneyRun,
   type NextStep,
 } from "@/lib/journey-progress";
 import { getJourneyRuns, getServerJourneyRuns, saveJourneyRun, subscribeJourneyRuns } from "@/lib/journey-runs";
-import { stopBuddy } from "@/lib/journey-questions";
+import { finalBuddy, stopBuddy } from "@/lib/journey-questions";
 import { getAttempts, getServerAttempts, subscribe as subscribeAttempts } from "@/lib/attempts";
 import { getRuns, getServerRuns, subscribeRuns } from "@/lib/benchmark-runs";
 import type { BenchmarkRun } from "@/lib/benchmarks";
@@ -33,7 +35,7 @@ import { EarlierSpeechTests } from "./earlier-attempts";
 import { JourneyResults } from "./journey-results";
 import { useReadingRecorder } from "./use-reading-recorder";
 
-// "final" is the final buddy after the last stop (not built yet).
+// "final" is the final buddy after the last stop, then the celebration.
 type View = "map" | "stop" | "final";
 
 // What the child sees, in the language of the journey.
@@ -108,11 +110,11 @@ export default function JourneyPage() {
   const [view, setView] = useState<View>("map");
   // Inside a stop: the reading stays on screen after recording until "Weiter zu den Fragen".
   const [atQuestions, setAtQuestions] = useState(false);
-  // The stars screen after a stop (the run has already moved on to the next stop).
+  // The stars screen after a stop, or the celebration after the final buddy (the run has already moved on).
   const [showDone, setShowDone] = useState(false);
   const [showEnglish, setShowEnglish] = useState(false);
-  // Each opening of a stop is a visit. Leaving is a pause: an answer that arrives after leaving (the buddy
-  // ends when its screen closes) belongs to an old visit and doesn't finish the stop.
+  // Each opening of a stop or the final buddy is a visit. Leaving is a pause: an answer that arrives after
+  // leaving (the buddy ends when its screen closes) belongs to an old visit and doesn't finish the stop.
   const [visit, setVisit] = useState(0);
   const visitOnScreen = useRef(0); // 0 = on the map
 
@@ -133,19 +135,27 @@ export default function JourneyPage() {
     },
   });
 
+  function newVisit() {
+    recorder.cancel();
+    visitOnScreen.current = visit + 1;
+    setVisit(visit + 1);
+    setShowDone(false);
+  }
+
   function openToday() {
-    // The final questions after the last stop are not built yet.
+    if (step.kind === "final" && run) {
+      newVisit();
+      setView("final");
+      return;
+    }
     if (step.kind !== "stop") return;
     let current = run;
     if (!current) {
       current = newJourneyRun(FLOCKE, reader, language, crypto.randomUUID(), new Date());
       saveJourneyRun(current);
     }
-    recorder.cancel();
-    visitOnScreen.current = visit + 1;
-    setVisit(visit + 1);
+    newVisit();
     setShowEnglish(false);
-    setShowDone(false);
     setAtQuestions(stopPhase(current, step.index) === "questions");
     setView("stop");
   }
@@ -153,6 +163,13 @@ export default function JourneyPage() {
   function finishStop(index: number, voice: VoiceResult | null, fromVisit: number) {
     if (!run || fromVisit !== visitOnScreen.current) return;
     updateRun(run.id, (r) => (r.stops[index].finishedAt ? r : withStopDone(r, index, voice, new Date())));
+    setShowDone(true);
+  }
+
+  /** The end of the journey: the final buddy's answers, or null when a grown-up skipped them. */
+  function finishJourney(voice: VoiceResult | null, fromVisit: number) {
+    if (!run || fromVisit !== visitOnScreen.current) return;
+    updateRun(run.id, (r) => (r.finishedAt ? r : withFinal(r, voice, new Date())));
     setShowDone(true);
   }
 
@@ -254,6 +271,43 @@ export default function JourneyPage() {
     );
   }
 
+  // ---------- The final buddy about the whole story, then the celebration ----------
+
+  if (view === "final" && run && (showDone || step.kind === "final")) {
+    let screen: ReactNode;
+    if (showDone) {
+      screen = <DoneCard lang={language} title={say.endTitle} sub={say.endSub} button={say.toMap} onButton={backToMap} />;
+    } else {
+      const buddy = finalBuddy(journey, language);
+      screen = (
+        <VoiceQuestions
+          key={`${run.id}-final-${visit}`}
+          language={language}
+          story={buddy.story}
+          questions={buddy.questions}
+          hardSpots={buddy.hardSpots}
+          onDone={(voice) => finishJourney(voice, visit)}
+          footer={
+            <button className="link" onClick={() => finishJourney(null, visit)}>
+              Skip the questions
+            </button>
+          }
+        />
+      );
+    }
+    return (
+      <>
+        <TopBar middle={<Steps steps={say.steps.slice(1)} current={showDone ? 1 : 0} lang={language} />}>
+          <div className="grownups" role="group" aria-label="For grown-ups" lang="en">
+            <span className="muted">For grown-ups:</span>
+            <button onClick={backToMap}>Back to the map</button>
+          </div>
+        </TopBar>
+        <main className="child">{screen}</main>
+      </>
+    );
+  }
+
   // ---------- The map, and the grown-ups' area under it ----------
 
   const count = journey.stops.length;
@@ -299,9 +353,10 @@ export default function JourneyPage() {
           <p className="muted small">
             The map shows this reader&apos;s journey; each reader and language has their own, saved in this browser. At
             each stop the child reads the passage aloud in one recording (up to{" "}
-            {SETTINGS.benchmarkMaxRecordingSeconds / 60} minutes), then the voice buddy asks a few questions about it. If
-            the buddy can&apos;t run, &ldquo;Skip the questions&rdquo; on the questions screen finishes the stop without
-            them. Audio is never saved.
+            {SETTINGS.benchmarkMaxRecordingSeconds / 60} minutes), then the voice buddy asks a few questions about it.
+            After the last stop, the buddy asks {journey.finalQuestions.length} questions about the whole story at the
+            big tree, and the journey is done. If the buddy can&apos;t run, &ldquo;Skip the questions&rdquo; on the
+            questions screen goes on without them. Audio is never saved.
           </p>
           {language === "en" && (
             <p className="muted small">
@@ -313,6 +368,12 @@ export default function JourneyPage() {
             <p className="small">
               This journey&apos;s story has changed since it was started, so it can&apos;t go on. Start it again to read
               the current story.
+            </p>
+          )}
+          {step.kind === "finished" && (
+            <p className="small">
+              This journey is finished. Start it again to read the story from the beginning; this journey&apos;s results
+              stay in the list below.
             </p>
           )}
           {(step.kind === "finished" || step.kind === "unavailable") && (

@@ -10,6 +10,17 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-01T18:01:01Z",
+    title: "Story map: the final questions and the celebration",
+    details: [
+      "After stop 7, “Letzte Fragen” at the big tree now works: the buddy asks 3 questions about the whole story (tell it briefly, who helped Flocke and the little owl on the way, why Flocke made the journey).",
+      "Then a celebration screen (“Ihr habt es geschafft! Die kleine Eule ist wieder zu Hause.”), and the map shows the journey as finished, with a star on the big tree.",
+      "Once the journey is finished, “Start the journey again” under “For grown-ups” starts a new journey at stop 1. The finished journey's results stay in the list.",
+      "If the buddy can't run, “Skip the questions” works here too: the journey is finished without the final questions, and the results show them as skipped. Leaving during the final questions pauses them, as at the stops.",
+      "The README and the concept (SPEC.md) now describe the story map.",
+    ],
+  },
+  {
     time: "2026-12-01T17:49:42Z",
     title: "Story map: results for grown-ups",
     details: [
