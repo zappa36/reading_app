@@ -1,0 +1,87 @@
+// Saved progress through a story journey. Pure logic (no browser APIs), so it can be tested in Node.
+
+import type { Attempt } from "./compare.ts";
+import { journeyById, type Journey } from "./journeys.ts";
+import type { Language } from "./sentences.ts";
+import type { VoiceResult } from "./voice-questions.ts";
+
+export type StopRun = {
+  reading: Attempt | null;
+  voice?: VoiceResult;
+  questionsSkipped?: boolean;
+  finishedAt: string | null;
+};
+
+export type JourneyRun = {
+  id: string;
+  journeyId: string;
+  version: string;
+  reader: string;
+  language: Language;
+  startedAt: string;
+  stops: StopRun[];
+  final?: VoiceResult;
+  finishedAt: string | null;
+};
+
+export type NextStep =
+  | { kind: "stop"; index: number }
+  | { kind: "final" }
+  | { kind: "finished" }
+  | { kind: "unavailable" };
+
+export function newJourneyRun(j: Journey, reader: string, language: Language, id: string, now: Date): JourneyRun {
+  return {
+    id,
+    journeyId: j.id,
+    version: j.version,
+    reader: reader.trim(),
+    language,
+    startedAt: now.toISOString(),
+    stops: j.stops.map(() => ({ reading: null, finishedAt: null })),
+    finishedAt: null,
+  };
+}
+
+export function nextStep(run: JourneyRun): NextStep {
+  if (!journeyById(run.journeyId, run.version)) return { kind: "unavailable" };
+  const index = run.stops.findIndex((s) => s.finishedAt === null);
+  if (index >= 0) return { kind: "stop", index };
+  return run.finishedAt === null ? { kind: "final" } : { kind: "finished" };
+}
+
+export function stopPhase(run: JourneyRun, index: number): "reading" | "questions" | "done" {
+  const s = run.stops[index];
+  if (s.finishedAt !== null) return "done";
+  return s.reading ? "questions" : "reading";
+}
+
+function withStop(run: JourneyRun, index: number, stop: StopRun): JourneyRun {
+  return { ...run, stops: run.stops.map((s, i) => (i === index ? stop : s)) };
+}
+
+export function withReading(run: JourneyRun, index: number, reading: Attempt): JourneyRun {
+  return withStop(run, index, { reading, finishedAt: null });
+}
+
+export function withStopDone(run: JourneyRun, index: number, voice: VoiceResult | null, now: Date): JourneyRun {
+  const stop = run.stops[index];
+  const done: StopRun = { reading: stop.reading, finishedAt: now.toISOString() };
+  if (voice) done.voice = voice;
+  else done.questionsSkipped = true;
+  return withStop(run, index, done);
+}
+
+export function withFinal(run: JourneyRun, voice: VoiceResult, now: Date): JourneyRun {
+  return { ...run, final: voice, finishedAt: now.toISOString() };
+}
+
+export function latestRun(runs: JourneyRun[], reader: string, language: Language): JourneyRun | undefined {
+  const name = reader.trim();
+  let best: JourneyRun | undefined;
+  for (const r of runs) {
+    if (r.language !== language || r.reader.trim() !== name) continue;
+    if (!best || r.startedAt > best.startedAt) best = r;
+  }
+  return best;
+}
