@@ -1,6 +1,6 @@
 # Story map journey — design
 
-Date: 2026-12-01 · Status: draft, waiting for the owner's approval
+Date: 2026-12-01 · Status: approved by the owner on 2026-12-01
 
 ## Intent
 
@@ -95,6 +95,8 @@ owl home.
 ### Map (start screen)
 
 - Header as today (Lesebuddy, story title, "Stopp n von 7").
+- **Background: the green of mockup A's landscape (`#DCEFD3`)**, not the app's grey-blue page
+  background (the owner's choice). Cards (today's card) stay white.
 - Zigzag path of 7 round place pictures (mockup B). Finished stops: green tick. Today's stop: bigger,
   blue ring, Flocke beside it. Later stops: faded, not tappable.
 - Today's card (right on desktop, above the path on phones): place picture, "Heute · Stopp n",
