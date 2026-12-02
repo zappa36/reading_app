@@ -10,6 +10,17 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-02T18:35:04Z",
+    title: "Story map: words turn green as she reads them",
+    details: [
+      "While she reads a stop of the story map, each word turns green once she has read it, so she can see where she is and doesn't lose her place.",
+      "It follows her reading with ElevenLabs' live speech recognition. It only moves forward: repeating a word, saying \u201c\u00e4hm\u201d or going back to an earlier word never moves the green back or jumps ahead; a word she misreads or skips turns green as soon as she reads on; if she skips a whole line it finds her again.",
+      "The green words stay after \u201cStopp\u201d and clear when you record the reading again. The results (speed, hard words, questions) still come from the normal recording, exactly as before.",
+      "Not on the Reading check, so its readings stay comparable with the earlier ones.",
+      "No audio is kept. The live recognition is extra ElevenLabs speech-to-text use while she reads (about the length of the reading). If it doesn't work (no connection), the words just don't change colour and everything else works as before.",
+    ],
+  },
+  {
     time: "2026-12-02T18:14:11Z",
     title: "Story map: the story fits on one screen, Read aloud on top, and other fixes",
     details: [

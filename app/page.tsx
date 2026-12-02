@@ -282,6 +282,7 @@ export default function JourneyPage() {
             recorder={recorder}
             text={text}
             read={stop.reading !== null}
+            trackWords
             nextLabel={say.next}
             onNext={() => setAtQuestions(true)}
             onRedo={() =>

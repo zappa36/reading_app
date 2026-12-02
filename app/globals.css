@@ -387,6 +387,13 @@ details > summary {
 .passage p {
   margin: 0;
 }
+/* Words already read (live recognition on a journey stop) turn green, so the child can keep her place. */
+.passage .word {
+  transition: color 0.25s ease;
+}
+.passage .word.read {
+  color: var(--go);
+}
 /* The top of the story card: the Record / Stop bar, with the place picture beside it on a journey stop. */
 .reading-top {
   display: flex;

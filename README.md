@@ -200,6 +200,11 @@ was pushed, and shows which version is live.
 
 - Audio is never saved. The server forwards it to ElevenLabs and keeps nothing. The voice
   buddy's conversations aren't recorded either (see Questions by voice).
+- On a story map stop, the browser also streams the reading to ElevenLabs' live speech recognition
+  (Scribe v3 Live) while she reads, only to colour the words she has read. The server just hands
+  out a single-use token (`/api/live-token`); nothing from the live stream is saved, and the
+  results still come from the normal recording. If the live recognition fails, the words simply
+  don't change colour.
 - Results and journey progress (text and numbers only) are kept in this browser's local storage.
 - ElevenLabs keeps request logs by default; their zero-retention mode is for enterprise
   customers only. Check this before opening the app to other families.

@@ -1,8 +1,10 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { normalizeWord } from "@/lib/compare";
 import type { Language } from "@/lib/sentences";
 import { RecordBar, Stars } from "./ui";
+import { useLiveProgress } from "./use-live-progress";
 import type { useReadingRecorder } from "./use-reading-recorder";
 
 /** The smallest the passage may get to fit the screen; below this the page scrolls instead. */
@@ -63,7 +65,33 @@ function useFitToScreen(frozen: boolean) {
   return { cardRef: card, passageRef: passage };
 }
 
-/** The story card: the big Record / Stop button on top (with the place picture beside it), then the passage. */
+/**
+ * The passage's paragraphs with each word in its own span; the first `readCount` words get the class "read"
+ * (coloured) so the child can see where she is. Words are counted as in lib/live-progress (punctuation alone
+ * is not a word).
+ */
+function TrackedParagraphs({ paragraphs, readCount }: { paragraphs: string[]; readCount: number }) {
+  let index = 0;
+  return paragraphs.map((p, i) => (
+    <p key={i}>
+      {p.split(/(\s+)/).map((part, j) => {
+        if (!part || /^\s+$/.test(part)) return part;
+        if (!normalizeWord(part)) return <span key={j}>{part}</span>;
+        const read = index++ < readCount;
+        return (
+          <span key={j} className={read ? "word read" : "word"}>
+            {part}
+          </span>
+        );
+      })}
+    </p>
+  ));
+}
+
+/**
+ * The story card: the big Record / Stop button on top (with the place picture beside it), then the passage.
+ * With `trackWords`, live speech recognition colours each word once it has been read.
+ */
 export function ReadingCard({
   paragraphs,
   lang,
@@ -74,6 +102,7 @@ export function ReadingCard({
   nextLabel,
   onNext,
   onRedo,
+  trackWords = false,
 }: {
   paragraphs: string[];
   lang: Language;
@@ -84,8 +113,10 @@ export function ReadingCard({
   nextLabel: string;
   onNext: () => void;
   onRedo: () => void;
+  trackWords?: boolean;
 }) {
   const { phase } = recorder;
+  const readCount = useLiveProgress({ text: paragraphs.join("\n"), lang, active: trackWords && phase === "recording" });
   const { cardRef, passageRef } = useFitToScreen(phase !== "idle");
   const done = read && phase === "idle";
   return (
@@ -116,9 +147,11 @@ export function ReadingCard({
         </RecordBar>
       </div>
       <div className="passage" lang={lang} ref={passageRef}>
-        {paragraphs.map((p, i) => (
-          <p key={i}>{p}</p>
-        ))}
+        {trackWords ? (
+          <TrackedParagraphs paragraphs={paragraphs} readCount={phase === "idle" && !read ? 0 : readCount} />
+        ) : (
+          paragraphs.map((p, i) => <p key={i}>{p}</p>)
+        )}
       </div>
     </section>
   );
