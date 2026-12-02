@@ -13,6 +13,7 @@ import {
   latestRun,
   newJourneyRun,
   nextStep,
+  savedJourneys,
   stopPhase,
   withFinal,
   withReading,
@@ -46,6 +47,7 @@ const CHILD: Record<
     next: string;
     doneTitle: string;
     doneSub: string;
+    lastDoneSub: string;
     toMap: string;
     endTitle: string;
     endSub: string;
@@ -58,6 +60,7 @@ const CHILD: Record<
     next: "Weiter zu den Fragen →",
     doneTitle: "Super gemacht!",
     doneSub: "Flocke und die kleine Eule gehen weiter.",
+    lastDoneSub: "Die kleine Eule ist bei ihrer Mama. Zum Schluss kommen noch ein paar Fragen.",
     toMap: "Zur Karte",
     endTitle: "Ihr habt es geschafft!",
     endSub: "Die kleine Eule ist wieder zu Hause.",
@@ -69,6 +72,7 @@ const CHILD: Record<
     next: "On to the questions →",
     doneTitle: "Well done!",
     doneSub: "Flocke and the little owl walk on.",
+    lastDoneSub: "The little owl is with her mama. Last of all, a few more questions.",
     toMap: "Back to the map",
     endTitle: "You made it!",
     endSub: "The little owl is home again.",
@@ -98,6 +102,15 @@ function updateRun(id: string, change: (run: JourneyRun) => JourneyRun) {
   if (latest) saveJourneyRun(change(latest));
 }
 
+/** How far a saved journey got, for the grown-ups' list. */
+function howFar(run: JourneyRun): string {
+  const next = nextStep(run);
+  if (next.kind === "stop") return `Stop ${next.index + 1} of ${run.stops.length}`;
+  if (next.kind === "final") return "Final questions";
+  if (next.kind === "finished") return "Finished";
+  return "Old story version";
+}
+
 export default function JourneyPage() {
   const runs = useSyncExternalStore(subscribeJourneyRuns, getJourneyRuns, getServerJourneyRuns);
   const checks = useSyncExternalStore(subscribeRuns, getRuns, getServerRuns);
@@ -117,6 +130,11 @@ export default function JourneyPage() {
   // leaving (the buddy ends when its screen closes) belongs to an old visit and doesn't finish the stop.
   const [visit, setVisit] = useState(0);
   const visitOnScreen = useRef(0); // 0 = on the map
+  // The Reader box was empty when a journey was to start: a note for the grown-up next to it.
+  const [needReader, setNeedReader] = useState(false);
+  const readerRef = useRef<HTMLInputElement>(null);
+  // The stop the stars screen is for (the run has already moved on to the next one).
+  const [doneIndex, setDoneIndex] = useState(-1);
 
   const reader = readerInput ?? lastReaderOf(runs, checks, attempts);
   const run = latestRun(runs, reader, language) ?? null;
@@ -151,6 +169,8 @@ export default function JourneyPage() {
     if (step.kind !== "stop") return;
     let current = run;
     if (!current) {
+      // A journey belongs to a reader: without a name it would be saved where nobody finds it again.
+      if (!askForReader()) return;
       current = newJourneyRun(FLOCKE, reader, language, crypto.randomUUID(), new Date());
       saveJourneyRun(current);
     }
@@ -160,9 +180,18 @@ export default function JourneyPage() {
     setView("stop");
   }
 
+  /** True when the Reader box has a name; otherwise shows the note next to it and puts the cursor there. */
+  function askForReader(): boolean {
+    if (reader.trim()) return true;
+    setNeedReader(true);
+    readerRef.current?.focus();
+    return false;
+  }
+
   function finishStop(index: number, voice: VoiceResult | null, fromVisit: number) {
     if (!run || fromVisit !== visitOnScreen.current) return;
     updateRun(run.id, (r) => (r.stops[index].finishedAt ? r : withStopDone(r, index, voice, new Date())));
+    setDoneIndex(index);
     setShowDone(true);
   }
 
@@ -182,7 +211,17 @@ export default function JourneyPage() {
   }
 
   function startAgain() {
+    if (!askForReader()) return;
+    const unfinished = step.kind === "stop" || step.kind === "final";
+    if (unfinished && !window.confirm("Start this reader's journey again from stop 1? The results so far stay in the list.")) return;
     saveJourneyRun(newJourneyRun(FLOCKE, reader, language, crypto.randomUUID(), new Date()));
+  }
+
+  /** Shows a saved journey: its reader in the Reader box and its language. */
+  function showJourney(r: JourneyRun) {
+    setReaderInput(r.reader);
+    setLanguage(r.language);
+    setNeedReader(false);
   }
 
   // ---------- A stop: reading, questions, stars ----------
@@ -206,7 +245,9 @@ export default function JourneyPage() {
     );
     let screen: ReactNode;
     if (showDone) {
-      screen = <DoneCard lang={language} title={say.doneTitle} sub={say.doneSub} button={say.toMap} onButton={backToMap} />;
+      // After the last stop the owl is home; the final questions come next.
+      const sub = doneIndex === journey.stops.length - 1 ? say.lastDoneSub : say.doneSub;
+      screen = <DoneCard lang={language} title={say.doneTitle} sub={sub} button={say.toMap} onButton={backToMap} />;
     } else if (onQuestions && stop.reading) {
       const buddy = stopBuddy(journey, index, language, analyse(stop.reading, SETTINGS).hardWords ?? []);
       screen = (
@@ -215,6 +256,7 @@ export default function JourneyPage() {
           language={language}
           story={buddy.story}
           storySoFar={buddy.storySoFar}
+          questionsAbout="this part of the story"
           questions={buddy.questions}
           hardSpots={buddy.hardSpots}
           onDone={(voice) => finishStop(index, voice, visit)}
@@ -234,7 +276,7 @@ export default function JourneyPage() {
             lang={language}
             picture={
               <div className="story-card-picture" aria-hidden="true">
-                <PlacePicture place={journey.stops[index].place} size={64} />
+                <PlacePicture place={journey.stops[index].place} size={56} />
               </div>
             }
             recorder={recorder}
@@ -311,6 +353,7 @@ export default function JourneyPage() {
   // ---------- The map, and the grown-ups' area under it ----------
 
   const count = journey.stops.length;
+  const saved = savedJourneys(runs);
   const counter =
     step.kind === "stop" ? say.stopOf(step.index + 1, count) : step.kind === "unavailable" ? null : say.allStops(count);
 
@@ -336,8 +379,13 @@ export default function JourneyPage() {
               Reader
               <input
                 id="reader"
+                ref={readerRef}
                 value={reader}
-                onChange={(e) => setReaderInput(e.target.value)}
+                aria-describedby={needReader ? "reader-needed" : undefined}
+                onChange={(e) => {
+                  setReaderInput(e.target.value);
+                  if (e.target.value.trim()) setNeedReader(false);
+                }}
                 placeholder="First name or nickname"
                 maxLength={30}
               />
@@ -350,6 +398,11 @@ export default function JourneyPage() {
               ))}
             </div>
           </div>
+          {needReader && !reader.trim() && (
+            <p id="reader-needed" className="error" role="alert">
+              Type the reader&apos;s name first, then press the button on the map again.
+            </p>
+          )}
           <p className="muted small">
             The map shows this reader&apos;s journey; each reader and language has their own, saved in this browser. At
             each stop the child reads the passage aloud in one recording (up to{" "}
@@ -376,9 +429,27 @@ export default function JourneyPage() {
               stay in the list below.
             </p>
           )}
-          {(step.kind === "finished" || step.kind === "unavailable") && (
+          {run && (step.kind !== "stop" || run.stops.some((s) => s.reading || s.finishedAt)) && (
             <div>
               <button onClick={startAgain}>Start the journey again</button>
+            </div>
+          )}
+          {saved.length > 0 && (
+            <div className="saved-journeys">
+              <h3 id="saved-title">Journeys in this browser</h3>
+              <ul aria-labelledby="saved-title">
+                {saved.map((r) => {
+                  const on = r.reader.trim() === reader.trim() && r.language === language;
+                  return (
+                    <li key={r.id}>
+                      <button className={on ? "on" : ""} aria-pressed={on} onClick={() => showJourney(r)}>
+                        <b>{r.reader.trim() || "(no name)"}</b> · {LANGUAGES[r.language].label} · {howFar(r)}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="muted small">Click one to show that journey on the map.</p>
             </div>
           )}
         </section>

@@ -6,6 +6,7 @@ import {
   latestRun,
   newJourneyRun,
   nextStep,
+  savedJourneys,
   stopPhase,
   withFinal,
   withReading,
@@ -85,4 +86,14 @@ test("updates never change the run they started from", () => {
   assert.equal(run.reader, "Sofia");
   withReading(run, 0, attempt);
   assert.equal(run.stops[0].reading, null);
+});
+
+test("saved journeys: each reader and language's latest run, most recently used first, empty names included", () => {
+  const later = new Date("2026-12-02T10:00:00Z");
+  const sofiaOld = newJourneyRun(FLOCKE, "Sofia", "de", "s1", now);
+  const sofiaNew = newJourneyRun(FLOCKE, "Sofia ", "de", "s2", new Date("2026-12-01T11:00:00Z"));
+  const sofiaEn = newJourneyRun(FLOCKE, "Sofia", "en", "s3", now);
+  const noName = withReading(newJourneyRun(FLOCKE, "", "de", "n1", now), 0, { ...attempt, createdAt: later.toISOString() });
+  const list = savedJourneys([sofiaOld, sofiaEn, noName, sofiaNew]);
+  assert.deepEqual(list.map((r) => r.id), ["n1", "s2", "s3"]);
 });

@@ -124,7 +124,7 @@ export function Brand() {
         <circle cx="20.5" cy="14" r="2" fill="#fff" />
         <path d="M10.5 20 Q16 24.5 21.5 20" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />
       </svg>
-      Lesebuddy
+      <span className="brand-name">Lesebuddy</span>
     </span>
   );
 }
@@ -277,7 +277,7 @@ export function FeedbackTabs({ tabs, idPrefix }: { tabs: TabDef[]; idPrefix: str
   );
 }
 
-// ---------- Record / Stop bar under the story ----------
+// ---------- Record / Stop bar above the story ----------
 
 const RECORD_SAY: Record<"de" | "en", { start: string; stop: string; checking: string }> = {
   de: { start: "Vorlesen", stop: "Stopp", checking: "Einen Moment …" },
@@ -289,7 +289,7 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** The big Record / Stop button with the sound level and a timer. On phones it stays at the bottom of the screen. */
+/** The big Record / Stop button with the sound level and a timer, at the top of the story card. */
 export function RecordBar({
   phase,
   level,
@@ -298,6 +298,7 @@ export function RecordBar({
   onStart,
   onStop,
   error,
+  note,
   children,
 }: {
   phase: "idle" | "recording" | "checking";
@@ -307,6 +308,7 @@ export function RecordBar({
   onStart: () => void;
   onStop: () => void;
   error?: string | null;
+  note?: ReactNode; // replaces the line under the button, e.g. "Record the reading again"
   children?: ReactNode; // replaces the button, e.g. "Fragen →" once the reading is done
 }) {
   const say = RECORD_SAY[lang];
@@ -335,13 +337,14 @@ export function RecordBar({
         )}
       </div>
       <p className="muted small" lang="en">
-        {children
-          ? " "
-          : phase === "recording"
-            ? "Recording… press Stop after the last sentence."
-            : phase === "checking"
-              ? "Checking the reading…"
-              : "Starts the recording. Press Stop after the last sentence."}
+        {note ??
+          (children
+            ? " "
+            : phase === "recording"
+              ? "Recording… press Stop after the last sentence."
+              : phase === "checking"
+                ? "Checking the reading…"
+                : "Starts the recording. Press Stop after the last sentence.")}
       </p>
       {error && <p className="error">{error}</p>}
     </div>

@@ -34,12 +34,17 @@ export function useReadingRecorder(opts: {
   // The latest options and text, so the max-time timer never uses stale values.
   const optsRef = useRef(opts);
   const textRef = useRef("");
+  // A start is under way (waiting for the microphone): a second tap on Vorlesen is ignored.
+  const startingRef = useRef(false);
+  // Counts cancels (and leaving the screen): a microphone that opens after one is closed straight away.
+  const generationRef = useRef(0);
   useEffect(() => {
     optsRef.current = opts;
   });
 
   useEffect(
     () => () => {
+      generationRef.current++;
       recordingRef.current?.cancel();
       recordingRef.current = null;
       if (maxTimerRef.current) clearTimeout(maxTimerRef.current);
@@ -81,11 +86,16 @@ export function useReadingRecorder(opts: {
 
   /** `text` is what the max-time timer will check the reading against. */
   async function start(text?: string) {
+    // Only one recording at a time: ignore a start while one is starting or running (a double tap).
+    if (startingRef.current || recordingRef.current) return;
+    startingRef.current = true;
+    const generation = generationRef.current;
     if (text !== undefined) textRef.current = text;
     setError(null);
     setElapsed(0);
+    let rec: Recording;
     try {
-      recordingRef.current = await startRecording(
+      rec = await startRecording(
         (lvl, secs) => {
           setLevel(lvl);
           setElapsed(secs);
@@ -96,7 +106,14 @@ export function useReadingRecorder(opts: {
     } catch {
       setError("Could not use the microphone. Allow microphone access in the browser and try again.");
       return;
+    } finally {
+      startingRef.current = false;
     }
+    if (generation !== generationRef.current) {
+      rec.cancel(); // cancelled or left while the microphone was opening
+      return;
+    }
+    recordingRef.current = rec;
     setPhase("recording");
     // Without text there is nothing to check against, so no automatic stop.
     if (textRef.current) {
@@ -105,6 +122,7 @@ export function useReadingRecorder(opts: {
   }
 
   function cancel() {
+    generationRef.current++;
     recordingRef.current?.cancel();
     recordingRef.current = null;
     if (maxTimerRef.current) clearTimeout(maxTimerRef.current);

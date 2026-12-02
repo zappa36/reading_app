@@ -6,16 +6,19 @@ import type { JourneyRun, NextStep } from "../lib/journey-progress";
 import type { Language } from "../lib/sentences";
 import { MicIcon } from "./ui";
 
-// Where each stop sits on the 1280 x 600 scene, in story order, and how far (px) its label hangs below the marker.
-// Flocke and the owl stand up and to the left of today's stop; at the first stop, near the left edge, to the right.
-const STOPS: { x: number; y: number; dy: number; flockeRight?: boolean }[] = [
-  { x: 130, y: 470, dy: 46, flockeRight: true },
+// Where each stop sits on the 1280 x 600 scene, in story order, and how far its label hangs below the marker
+// (in scene units, so it shrinks with the map: below the cave and the tree trunk at stops 5 and 7). globals.css keeps
+// every label at least 46 px below its marker and always inside the map, even when the map is small.
+// Flocke and the owl stand up and to the left of today's stop; at the first stop, near the left edge, to the right;
+// at the big tree, low on the left (up and to the left they would stand under the Schneeberg label).
+const STOPS: { x: number; y: number; dy: number; flocke?: "right" | "low" }[] = [
+  { x: 130, y: 470, dy: 46, flocke: "right" },
   { x: 330, y: 330, dy: 46 },
   { x: 540, y: 420, dy: 62 },
   { x: 730, y: 300, dy: 44 },
-  { x: 910, y: 430, dy: 118 },
+  { x: 910, y: 430, dy: 120 },
   { x: 1050, y: 240, dy: 44 },
-  { x: 1180, y: 420, dy: 94 },
+  { x: 1180, y: 420, dy: 98, flocke: "low" },
 ];
 const W = 1280;
 const H = 600;
@@ -246,19 +249,23 @@ export function StoryMap({
   const doneCount = effective.kind === "stop" ? effective.index : allDone ? count : run ? run.stops.filter((s) => s.finishedAt !== null).length : 0;
   const flockeAt = todayIndex >= 0 ? todayIndex : effective.kind === "finished" ? last : -1;
 
+  // On a phone the map scrolls sideways: it opens where Flocke is (today's stop, or the big tree when finished).
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = scrollRef.current;
     if (!box) return;
-    const focus = todayIndex >= 0 ? todayIndex : 0;
+    const focus = flockeAt >= 0 ? flockeAt : 0;
     const target = (STOPS[focus].x / W) * box.scrollWidth - box.clientWidth / 2;
     box.scrollLeft = Math.max(0, target);
-  }, [todayIndex]);
+  }, [flockeAt]);
 
+  // The position in % of the map, and the scene coordinates for the label and Flocke (see globals.css).
   const posStyle = (i: number): CSSProperties => ({
     left: `${(STOPS[i].x / W) * 100}%`,
     top: `${(STOPS[i].y / H) * 100}%`,
-    ["--dy" as string]: `${STOPS[i].dy}px`,
+    ["--x" as string]: STOPS[i].x,
+    ["--y" as string]: STOPS[i].y,
+    ["--dy" as string]: STOPS[i].dy,
   });
 
   const stopPlace = todayIndex >= 0 ? journey.stops[todayIndex] : null;
@@ -282,7 +289,7 @@ export function StoryMap({
           <Scene />
           {flockeAt >= 0 && (
             <div
-              className={`story-map-flocke${STOPS[flockeAt].flockeRight ? " right" : ""}`}
+              className={`story-map-flocke${STOPS[flockeAt].flocke ? ` ${STOPS[flockeAt].flocke}` : ""}`}
               style={posStyle(flockeAt)}
               aria-hidden="true"
             >

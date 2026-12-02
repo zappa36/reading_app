@@ -6,10 +6,18 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { LANGUAGES, SETTINGS } from "@/lib/sentences";
-import { analyse, describeHardWord, toCsv, type Attempt } from "@/lib/compare";
-import { fmt, pct, understandingOf, UNDERSTOOD_SHORT, yesNo, type StoryInfo } from "@/lib/reading-results";
-import { describeVoiceAnswers } from "@/lib/voice-questions";
-import { describeReview } from "@/lib/review";
+import { toCsv, type Attempt } from "@/lib/compare";
+import {
+  analyseReading,
+  fmt,
+  pct,
+  readingCsvCells,
+  readingCsvHeader,
+  understandingOf,
+  UNDERSTOOD_SHORT,
+  yesNo,
+  type StoryInfo,
+} from "@/lib/reading-results";
 import { getAttempts, getServerAttempts, subscribe } from "@/lib/attempts";
 import { AttemptFeedback } from "./attempt-feedback";
 
@@ -32,46 +40,11 @@ export function EarlierSpeechTests() {
   const selectedNo = selected ? attempts.indexOf(selected) + 1 : 0;
 
   function exportCsv() {
-    const header = [
-      "attempt", "time", "reader", "language", "text", "note", "recording_s",
-      "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
-      "words_to_practise", "areas_to_improve",
-      "heard_scribe_hints_pct", "heard_scribe_plain_pct", "heard_browser_pct",
-      "reading_s", "wpm", "syllables_per_s", "paused_pct", "longest_pause_s", "longest_pause_before",
-      "pauses_over_1s", "word_timings_s", "possible_hard_words",
-      "finished", "finished_backup_loudness", "expected_s", "spoke_loudness_s",
-      "scribe_hints_text", "scribe_plain_text", "browser_text",
-    ];
-    const rows = shown.map((a) => {
-      const r = analyse(a, SETTINGS);
-      const f = r.fluency;
-      const u = understandingOf(a, r, a.voice, storyOf(a), SETTINGS);
-      return [
-        attempts.indexOf(a) + 1, new Date(a.createdAt).toLocaleString(), a.reader ?? "", a.language, a.sentence, a.note,
-        fmt(a.recordingSeconds),
-        u.voice?.understanding ? UNDERSTOOD_SHORT[u.voice.understanding] : "",
-        u.voice?.overallScore == null ? "" : Math.round(u.voice.overallScore * 100),
-        u.voice?.spotScore == null ? "" : Math.round(u.voice.spotScore * 100),
-        u.profile ?? "", a.voice ? describeVoiceAnswers(a.voice) : "",
-        u.review ? describeReview(u.review).words : "", u.review ? describeReview(u.review).areas : "",
-        r.scribeHints?.percent ?? "", r.scribePlain?.percent ?? "", r.browser?.percent ?? "",
-        fmt(f?.readingSeconds), fmt(f?.wpm, 0), fmt(f?.syllablesPerSecond),
-        f ? Math.round(f.pausedShare * 100) : "", fmt(f?.longestPause?.seconds), f?.longestPause?.before ?? "",
-        f?.pauses.map((p) => `before ${p.before}: ${fmt(p.seconds)}s`).join("; ") ?? "",
-        f?.timeline
-          .map((w) =>
-            w.start === null || w.end === null
-              ? `${w.word} ?`
-              : `${w.word} ${fmt(w.end - w.start)}${w.slow ? " (slow)" : ""}`,
-          )
-          .join(" | ") ?? "",
-        r.hardWords?.map(describeHardWord).join(" | ") ?? "",
-        yesNo(r.finished), yesNo(r.readCheckLoudness), fmt(r.expectedSeconds), fmt(a.loudnessSpokenSeconds),
-        a.scribeHints.ok ? a.scribeHints.text : `ERROR: ${a.scribeHints.error}`,
-        a.scribePlain.ok ? a.scribePlain.text : `ERROR: ${a.scribePlain.error}`,
-        a.browser.ok ? a.browser.text : `ERROR: ${a.browser.error}`,
-      ];
-    });
+    const header = ["attempt", "time", "reader", "language", ...readingCsvHeader(true)];
+    const rows = shown.map((a) => [
+      attempts.indexOf(a) + 1, new Date(a.createdAt).toLocaleString(), a.reader ?? "", a.language,
+      ...readingCsvCells(a, a.voice, storyOf(a), SETTINGS, true),
+    ]);
     // The BOM makes Excel read umlauts correctly.
     const blob = new Blob(["﻿" + toCsv([header, ...rows])], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a");
@@ -132,7 +105,7 @@ export function EarlierSpeechTests() {
           </thead>
           <tbody>
             {shown.map((a) => {
-              const r = analyse(a, SETTINGS);
+              const r = analyseReading(a, storyOf(a), SETTINGS);
               const u = understandingOf(a, r, a.voice, storyOf(a), SETTINGS);
               return (
                 <tr key={a.id} className={a.id === selected?.id ? "selected" : ""} onClick={() => setSelectedId(a.id)}>

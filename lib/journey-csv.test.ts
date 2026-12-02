@@ -52,12 +52,19 @@ function runWithTwoStops(): JourneyRun {
   return run;
 }
 
-test("the CSV columns, in order", () => {
+test("the CSV columns: the stop's own, then the earlier Speech test's (without the browser's recognition)", () => {
   assert.deepEqual(JOURNEY_CSV_HEADER, [
-    "reader", "language", "journey_version", "stop", "place", "date", "reading_s", "wpm",
-    "syllables_per_s", "paused_pct", "longest_pause_s", "hard_words", "understood", "story_questions_pct",
-    "hard_place_questions_pct", "questions_skipped", "words_to_practise", "areas_to_improve", "voice_answers",
+    "reader", "language", "journey_version", "stop", "place", "time", "questions_skipped",
+    "text", "note", "recording_s",
+    "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
+    "words_to_practise", "areas_to_improve",
+    "heard_scribe_hints_pct", "heard_scribe_plain_pct",
+    "reading_s", "wpm", "syllables_per_s", "paused_pct", "longest_pause_s", "longest_pause_before",
+    "pauses_over_1s", "word_timings_s", "possible_hard_words",
+    "finished", "finished_backup_loudness", "expected_s", "spoke_loudness_s",
+    "scribe_hints_text", "scribe_plain_text",
   ]);
+  assert.ok(!JOURNEY_CSV_HEADER.some((c) => c.includes("browser")));
 });
 
 test("one CSV row per stop with a reading, with the stop's place and the skipped flag", () => {
@@ -83,7 +90,10 @@ test("a stop's row has the reader, the reading's timings and what the buddy foun
   // A word every half second: about 120 words per minute, no pauses, no hard words.
   assert.match(String(stop1[at("wpm")]), /^1[12]\d$/);
   assert.equal(stop1[at("paused_pct")], 0);
-  assert.equal(stop1[at("hard_words")], "");
+  assert.equal(stop1[at("possible_hard_words")], "");
+  assert.equal(stop1[at("text")], stopText(FLOCKE, 0, "de"));
+  assert.equal(stop1[at("finished")], "yes");
+  assert.equal(stop1[at("heard_scribe_hints_pct")], 100);
   // One of the two questions right: partly understood.
   assert.equal(stop1[at("understood")], "partly");
   assert.equal(stop1[at("story_questions_pct")], 50);

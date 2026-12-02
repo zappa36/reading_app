@@ -10,6 +10,20 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-02T18:14:11Z",
+    title: "Story map: the story fits on one screen, Read aloud on top, and other fixes",
+    details: [
+      "While she reads (a stop of the story map or the Reading check), the whole story now fits on one screen, so she doesn't have to scroll: the text is made as large as the screen allows, on phones, tablets and computers. Only on a very small screen does the page still scroll.",
+      "The big \u201cVorlesen\u201d (Read aloud) button is now above the story instead of below it, and so are \u201cWeiter zu den Fragen\u201d and \u201cRecord the reading again\u201d. On a computer the place picture sits next to the button; on a phone it is left out to give the text more room.",
+      "The map's place names (\u201cH\u00f6hle\u201d, \u201cGro\u00dfer Baum\u201d) were cut off on phones and tablets; every name is now fully visible at every screen size. When the journey is finished, the map on a phone now opens at the big tree, where Flocke is, instead of at the meadow.",
+      "A journey now needs the reader's name: with an empty Reader box, \u201cLos geht\u2019s\u201d asks for the name first instead of starting a journey nobody could find again. Under \u201cFor grown-ups\u201d, \u201cJourneys in this browser\u201d lists every saved journey (reader, language, how far); click one to show it. This also brings back journeys started without a name.",
+      "\u201cStart the journey again\u201d is now there at any time, not only at the end. If the journey isn't finished it asks first; the results so far stay in the list.",
+      "Flocke is no longer counted as a hard word (names never are): in the hard-word count, the Reading tab, the \u201creading flowed\u201d judgment and the CSV.",
+      "The story map's CSV now has all the columns of the old speech test (the text, timings of every word, pauses, what Scribe heard and more), plus the stop and its place.",
+      "Smaller fixes: after stop 7 the stars screen says the little owl is with her mama and the last questions come next; tapping \u201cVorlesen\u201d twice quickly no longer starts two recordings; the grown-ups' note before a stop's questions says they are about this part of the story.",
+    ],
+  },
+  {
     time: "2026-12-01T18:01:01Z",
     title: "Story map: the final questions and the celebration",
     details: [

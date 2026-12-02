@@ -6,8 +6,8 @@
 // with the timings, the possible hard words and the words heard.
 
 import type { ReactNode } from "react";
-import { analyse, sentenceRanges, type Attempt, type WordMatch } from "@/lib/compare";
-import { fmt, pct, understandingOf, yesNo, type StoryInfo } from "@/lib/reading-results";
+import { sentenceRanges, type Attempt, type WordMatch } from "@/lib/compare";
+import { analyseReading, fmt, pct, understandingOf, yesNo, type StoryInfo } from "@/lib/reading-results";
 import { hardPlaceResults } from "@/lib/review";
 import { SETTINGS, type Language } from "@/lib/sentences";
 import { readingOnlyLine, type VoiceResult } from "@/lib/voice-questions";
@@ -44,7 +44,7 @@ export function AttemptFeedback({
   before?: ReactNode; // shown at the top of the overview
   browserLang?: string; // the browser's own speech recognition listened too (the earlier Speech test)
 }) {
-  const r = analyse(a, SETTINGS);
+  const r = analyseReading(a, story, SETTINGS); // names (Flocke) are left out of the hard words
   const f = r.fluency;
   const u = understandingOf(a, r, voice, story, SETTINGS);
   const needed = r.expectedSeconds * SETTINGS.readCheckShare;

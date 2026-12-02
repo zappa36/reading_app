@@ -5,11 +5,11 @@
 // the CSV export.
 
 import { useState } from "react";
-import { analyse, toCsv } from "@/lib/compare";
+import { toCsv } from "@/lib/compare";
 import { journeyById } from "@/lib/journeys";
 import { JOURNEY_CSV_HEADER, journeyCsvRows } from "@/lib/journey-csv";
 import { stopStory, type JourneyRun } from "@/lib/journey-progress";
-import { fmt, understandingOf, UNDERSTOOD_SHORT } from "@/lib/reading-results";
+import { analyseReading, fmt, understandingOf, UNDERSTOOD_SHORT } from "@/lib/reading-results";
 import { SETTINGS } from "@/lib/sentences";
 import { summariseVoice, type VoiceSummary } from "@/lib/voice-questions";
 import { AttemptFeedback } from "./attempt-feedback";
@@ -93,8 +93,9 @@ export function JourneyResults({ runs, onChange }: { runs: JourneyRun[]; onChang
                     )}
                     {run.stops.map((stop, i) => {
                       if (!stop.reading) return null;
-                      const r = analyse(stop.reading, SETTINGS);
-                      const u = understandingOf(stop.reading, r, stop.voice, stopStory(run, i), SETTINGS);
+                      const story = stopStory(run, i);
+                      const r = analyseReading(stop.reading, story, SETTINGS);
+                      const u = understandingOf(stop.reading, r, stop.voice, story, SETTINGS);
                       return (
                         <tr
                           key={i}
@@ -153,7 +154,7 @@ export function JourneyResults({ runs, onChange }: { runs: JourneyRun[]; onChang
         )}
         <p className="muted small">
           Click a stop to see its results. Understood = the buddy&apos;s questions about that stop (partly right counts
-          half); skipped = the questions were skipped. Hard words = possible hard words from the reading. Results are kept
+          half); skipped = the questions were skipped. Hard words = possible hard words from the reading (names like Flocke are never counted). Results are kept
           in this browser only; audio is never saved.
         </p>
       </section>

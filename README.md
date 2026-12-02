@@ -17,9 +17,10 @@ You need [Node.js](https://nodejs.org) 22 or newer and an ElevenLabs API key.
 
 ## Use it on a phone or tablet
 
-The app works on phones and tablets too: the text, buttons and results fit the screen, the story
-map scrolls sideways and opens at today's stop, and on the Reading check the Record / Stop button
-stays at the bottom of the screen while she reads.
+The app works on phones and tablets too: the text, buttons and results fit the screen, and the story
+map scrolls sideways and opens where Flocke is. While she reads (a journey stop or the Reading check)
+the whole story fits on one screen, with the Record / Stop button above it: the text is made as large
+as the screen allows (at least 17 px; only on a very small screen does the page scroll).
 
 - Open the app's **Vercel address** on the phone (Chrome on Android, Safari on iPhone) and allow
   the microphone. Browsers only allow the microphone on a secure (https) address, so the
@@ -37,7 +38,7 @@ Fragen starten, Fertig), with a step bar (Lesen → Fragen → Fertig) and a fri
 that is blue while it talks and green while it listens. The grown-ups' controls (Show English,
 Back to the map, Stop the reading check) sit in the top bar. The results for grown-ups have four
 tabs: **Overview** (a one-line summary, four result tiles, what went well, next steps), **What to
-work on**, **Answers** and **Reading** (word timings, hard words, playback). Fonts: Lexend for
+work on**, **Answers** and **Reading** (word timings, hard words). Fonts: Lexend for
 reading, Fredoka for headings; both are served from the site itself, not from Google. The designs
 are on a Claude Design canvas (private to the owner).
 
@@ -53,8 +54,8 @@ How a journey works:
 
 1. The map shows today's stop, with Flocke and the little owl next to it, and a bar under the map
    with the place and a short teaser. She presses **Los geht's** (from stop 2: **Weiterlesen**).
-2. She reads the stop's passage (about 110 words) aloud in one go: **Vorlesen**, then **Stopp**
-   (up to 4 minutes). **Record the reading again** is there if something went wrong.
+2. She reads the stop's passage (about 110 words) aloud in one go: **Vorlesen** (above the story),
+   then **Stopp** (up to 4 minutes). **Record the reading again** is there if something went wrong.
 3. **Weiter zu den Fragen →**: the voice buddy asks the stop's 2 questions, then up to 2 about
    places where her reading was hard (see **Questions by voice** below).
 4. Stars ("Super gemacht!") and **Zur Karte**: the stop gets a tick and the next one opens. There
@@ -65,14 +66,16 @@ How a journey works:
    on the big tree.
 
 - **Progress is saved in this browser, for each reader and language.** The **Reader** box under
-  the map chooses whose journey it shows (it starts with the last reader). A reload or a closed
+  the map chooses whose journey it shows (it starts with the last reader). A new journey needs a
+  name in the Reader box: with an empty box, **Los geht's** asks for the name first. **Journeys in
+  this browser** lists every saved journey (reader, language, how far); click one to show it. A reload or a closed
   tab keeps her place: a stop she has read but not answered starts at the questions next time.
   **Back to the map** during the questions pauses the stop: the questions start again next time.
 - **If the buddy can't run** (no microphone, a connection problem), **Skip the questions** under
   the buddy goes on without them (the stop, or at the end the journey, is finished); the results
   show "skipped".
-- **Start the journey again** appears under For grown-ups once the journey is finished. It starts a
-  new journey at stop 1; the finished journey's results stay in the list.
+- **Start the journey again** under For grown-ups starts a new journey at stop 1 (if the journey
+  isn't finished, it asks first); the old journey's results stay in the list.
 - **Deutsch / English:** English lets a parent try the journey: the story and the buddy are in
   English, and it is saved separately from her German journey. During her German reading, the
   grown-ups' **Show English** shows the English text under the story.
@@ -80,7 +83,8 @@ How a journey works:
 **Results for grown-ups**, under the map: each stop she has read, with the date, words per minute,
 whether she understood it and the number of possible hard words, and the final questions as their
 own entry. Click one to open its results with the four tabs (see **The look**). **Export CSV**
-downloads one row per stop.
+downloads one row per stop: the stop and its place, then the same columns as the earlier speech
+test's CSV (without the browser recognition, which the journey doesn't use).
 
 Each reading goes to:
 
@@ -97,7 +101,7 @@ Each stop's results show:
   second, the share of time spent in pauses over 1 second, and the longest pause. Timings come
   from Scribe with hints, which finds the most words.
 - **Possible hard words:** slow words, words the reader stopped before, and words Scribe
-  without hints didn't recognise. Names (Flocke) are never asked about.
+  without hints didn't recognise. Names (Flocke) are never asked about and never counted.
 - **Finished reading?:** Scribe with hints heard most of the words, including the last one.
   A loudness timer (no AI) is shown as the backup check if Scribe fails.
 - **Words heard by the speech recognition:** the words each service heard (green) and missed
@@ -196,7 +200,6 @@ was pushed, and shows which version is live.
 
 - Audio is never saved. The server forwards it to ElevenLabs and keeps nothing. The voice
   buddy's conversations aren't recorded either (see Questions by voice).
-  Playback uses a copy in browser memory that's replaced by the next recording.
 - Results and journey progress (text and numbers only) are kept in this browser's local storage.
 - ElevenLabs keeps request logs by default; their zero-retention mode is for enterprise
   customers only. Check this before opening the app to other families.

@@ -101,3 +101,26 @@ export function latestRun(runs: JourneyRun[], reader: string, language: Language
   }
   return best;
 }
+
+/** When anything last happened in a run: started, a stop read or finished, or the journey finished. */
+export function lastActivity(run: JourneyRun): string {
+  let last = run.startedAt;
+  for (const s of run.stops) {
+    for (const t of [s.reading?.createdAt, s.finishedAt]) if (t && t > last) last = t;
+  }
+  return run.finishedAt && run.finishedAt > last ? run.finishedAt : last;
+}
+
+/**
+ * The journeys saved in this browser: each reader and language's latest run (the one its map shows),
+ * most recently used first. Runs saved under an empty reader name are included.
+ */
+export function savedJourneys(runs: JourneyRun[]): JourneyRun[] {
+  const latest = new Map<string, JourneyRun>();
+  for (const r of runs) {
+    const key = `${r.reader.trim()}\u0000${r.language}`;
+    const best = latest.get(key);
+    if (!best || r.startedAt > best.startedAt) latest.set(key, r);
+  }
+  return [...latest.values()].sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)));
+}

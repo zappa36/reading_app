@@ -1,11 +1,69 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Language } from "@/lib/sentences";
 import { RecordBar, Stars } from "./ui";
 import type { useReadingRecorder } from "./use-reading-recorder";
 
-/** The story card with the passage and the big Record / Stop button. */
+/** The smallest the passage may get to fit the screen; below this the page scrolls instead. */
+const MIN_FONT_PX = 17;
+
+/**
+ * Fits the whole reading screen (top bar, record bar, passage) on one screen, so the child doesn't have to scroll
+ * while reading: the passage gets the largest font size (up to its normal size in globals.css, down to
+ * MIN_FONT_PX) at which the card's bottom fits the window. Refits when the window or the card changes size, but
+ * not while recording or checking, so the text never jumps while she reads.
+ */
+function useFitToScreen(frozen: boolean) {
+  const card = useRef<HTMLElement>(null);
+  const passage = useRef<HTMLDivElement>(null);
+  const frozenRef = useRef(frozen);
+  useLayoutEffect(() => {
+    frozenRef.current = frozen;
+  });
+  useLayoutEffect(() => {
+    const box = card.current;
+    const text = passage.current;
+    if (!box || !text) return;
+    const fit = () => {
+      if (frozenRef.current) return;
+      text.style.fontSize = "";
+      const max = parseFloat(getComputedStyle(text).fontSize);
+      const main = box.parentElement;
+      const below = parseFloat(getComputedStyle(box).marginBottom) + (main ? parseFloat(getComputedStyle(main).paddingBottom) : 0);
+      const fits = () => box.getBoundingClientRect().bottom + window.scrollY + below <= window.innerHeight;
+      if (fits()) return;
+      let lo = Math.min(MIN_FONT_PX, max);
+      let hi = max;
+      text.style.fontSize = `${lo}px`;
+      if (!fits()) return; // a very small screen: the smallest size, and the page scrolls
+      while (hi - lo > 0.25) {
+        const mid = (lo + hi) / 2;
+        text.style.fontSize = `${mid}px`;
+        if (fits()) lo = mid;
+        else hi = mid;
+      }
+      text.style.fontSize = `${Math.floor(lo * 4) / 4}px`;
+    };
+    let frame = 0;
+    const refit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    fit();
+    window.addEventListener("resize", refit);
+    const observer = new ResizeObserver(refit);
+    observer.observe(box);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", refit);
+      observer.disconnect();
+    };
+  }, []);
+  return { cardRef: card, passageRef: passage };
+}
+
+/** The story card: the big Record / Stop button on top (with the place picture beside it), then the passage. */
 export function ReadingCard({
   paragraphs,
   lang,
@@ -28,15 +86,12 @@ export function ReadingCard({
   onRedo: () => void;
 }) {
   const { phase } = recorder;
+  const { cardRef, passageRef } = useFitToScreen(phase !== "idle");
+  const done = read && phase === "idle";
   return (
-    <>
-      <section className={`story-card${phase === "recording" ? " recording" : ""}`}>
+    <section ref={cardRef} className={`story-card reading-card${phase === "recording" ? " recording" : ""}`}>
+      <div className={`reading-top${picture ? " with-picture" : ""}`}>
         {picture}
-        <div className="passage" lang={lang}>
-          {paragraphs.map((p, i) => (
-            <p key={i}>{p}</p>
-          ))}
-        </div>
         <RecordBar
           phase={phase}
           level={recorder.level}
@@ -45,22 +100,27 @@ export function ReadingCard({
           onStart={() => recorder.start(text)}
           onStop={() => recorder.stop(text)}
           error={recorder.error}
+          note={
+            done ? (
+              <button className="link" onClick={onRedo} lang="en">
+                Record the reading again
+              </button>
+            ) : undefined
+          }
         >
-          {read && phase === "idle" ? (
+          {done ? (
             <button className="record" onClick={onNext} lang={lang}>
               {nextLabel}
             </button>
           ) : undefined}
         </RecordBar>
-      </section>
-      {read && phase === "idle" && (
-        <p className="center-text small" lang="en">
-          <button className="link" onClick={onRedo}>
-            Record the reading again
-          </button>
-        </p>
-      )}
-    </>
+      </div>
+      <div className="passage" lang={lang} ref={passageRef}>
+        {paragraphs.map((p, i) => (
+          <p key={i}>{p}</p>
+        ))}
+      </div>
+    </section>
   );
 }
 

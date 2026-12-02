@@ -94,6 +94,7 @@ export function VoiceQuestions({
   questions,
   hardSpots,
   storySoFar,
+  questionsAbout = "the whole story",
   onDone,
   footer,
 }: {
@@ -102,6 +103,7 @@ export function VoiceQuestions({
   questions: OverallQuestion[];
   hardSpots: HardSpot[];
   storySoFar?: string;
+  questionsAbout?: string; // what the questions are about, for the grown-ups' note (a journey stop: "this part of the story")
   onDone: (result: VoiceResult) => void;
   footer?: ReactNode; // extra links for the grown-ups' note
 }) {
@@ -238,7 +240,7 @@ export function VoiceQuestions({
         <aside className="grownups-note" lang="en" aria-label="For grown-ups">
           <p className="grownups-title">For grown-ups</p>
           <p>
-            A voice buddy asks {total} short questions out loud: {questions.length} about the whole story
+            A voice buddy asks {total} short questions out loud: {questions.length} about {questionsAbout}
             {hardSpots.length > 0 ? `, then ${hardSpots.length} about places where the reading was hard` : ""}. The child
             answers by talking. It takes about two minutes; a quiet room helps.
           </p>

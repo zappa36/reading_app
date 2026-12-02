@@ -387,19 +387,52 @@ details > summary {
 .passage p {
   margin: 0;
 }
+/* The top of the story card: the Record / Stop bar, with the place picture beside it on a journey stop. */
+.reading-top {
+  display: flex;
+  align-items: center;
+  background: var(--soft-2);
+  border-bottom: 1px solid var(--line);
+}
+.story-card.recording .reading-top {
+  background: var(--rec-soft);
+  border-bottom-color: var(--rec-line);
+}
 .reading-controls {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 22px 20px 16px;
-  background: var(--soft-2);
-  border-top: 1px solid var(--line);
+  gap: 6px;
+  padding: 14px 20px 10px;
   text-align: center;
 }
-.reading-controls.recording {
-  background: var(--rec-soft);
-  border-top-color: var(--rec-line);
+/* The picture on the left, the same space on the right, so the button stays in the middle. */
+.reading-top .story-card-picture {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  margin: 10px 0 10px 20px;
+}
+.reading-top.with-picture::after {
+  content: "";
+  flex: none;
+  width: 92px;
+}
+/* The reading screen fits on one screen (child-screens.tsx sizes the text): the passage uses the card's width. */
+main.child:has(> .reading-card) {
+  padding-top: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.reading-card {
+  margin-bottom: 0;
+}
+.reading-card .passage {
+  max-width: none;
+  padding: 18px clamp(18px, 4vw, 48px) 22px;
+  line-height: 1.65;
+  gap: 0.5em;
 }
 .reading-controls p {
   margin: 0;
@@ -1458,16 +1491,36 @@ td {
   .passage {
     padding: 20px 18px 16px;
   }
-  .story-card {
-    overflow: visible;
-  }
-  /* Record / Stop stays at the bottom of the screen while reading */
   .reading-controls {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    padding: 12px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-    border-radius: 0 0 24px 24px;
+    padding: 10px 14px 8px;
+  }
+  /* While recording, Stopp, the sound bars and the timer share one row, so the bar doesn't grow (the text would
+     no longer fit on the screen). */
+  .reading-controls .record-row {
+    flex-wrap: nowrap;
+  }
+  .reading-controls .record.recording {
+    width: auto;
+    min-width: 140px;
+    flex: none;
+  }
+  /* No room for the place picture next to the button on a phone: the text gets the space. */
+  .reading-top .story-card-picture,
+  .reading-top.with-picture::after {
+    display: none;
+  }
+  .reading-card .passage {
+    padding: 12px 14px 14px;
+    line-height: 1.55;
+  }
+  /* On the child's screens only the logo: the grown-ups' buttons fit next to it, leaving room for the story. */
+  .topbar:has(.steps) .brand-name {
+    display: none;
+  }
+  main.child:has(> .reading-card) {
+    padding-top: 10px;
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
   }
   .record-row {
     gap: 10px 16px;
@@ -1567,6 +1620,8 @@ td {
   position: relative;
   width: 100%;
   aspect-ratio: 1280 / 600;
+  /* The labels and Flocke size their offsets with the map's width (cqw). */
+  container-type: inline-size;
 }
 .story-map-scene {
   position: absolute;
@@ -1585,13 +1640,19 @@ td {
 .story-map-flocke svg {
   position: absolute;
   left: -112px;
-  top: -113px;
+  /* Up and to the left of the marker, but never above the top of the map. --y is the stop's scene y (0–600). */
+  top: max(-113px, calc(var(--y) * -100cqw / 1280));
   display: block;
 }
 /* At the first stop, close to the left edge, they stand to the right of the marker. */
 .story-map-flocke.right svg {
   left: 36px;
   top: -60px;
+}
+/* At the big tree, low on the left of the marker, clear of the Schneeberg label. */
+.story-map-flocke.low svg {
+  left: -124px;
+  top: -42px;
 }
 .story-stop {
   position: absolute;
@@ -1643,10 +1704,18 @@ td {
   border: 3px solid #c5cddd;
 }
 .story-stop-label {
+  /* One unit of the 1280 x 600 scene at the map's current size. --x, --y (the stop) and --dy (how far below the
+     marker) are scene units, set in story-map.tsx. The label hangs --dy below the marker, at least 46 px so it
+     clears the marker, and never past the bottom of the map; it is centred under the marker but kept 4 px inside
+     the left and right edges. */
+  --unit: calc(100cqw / 1280);
   position: absolute;
   left: 0;
-  top: var(--dy);
-  transform: translate(-50%, -50%);
+  top: min(max(46px, calc(var(--dy) * var(--unit))), calc((600 - var(--y)) * var(--unit) - 16px));
+  transform: translate(
+    clamp(calc(4px - var(--x) * var(--unit)), -50%, calc((1280 - var(--x)) * var(--unit) - 4px - 100%)),
+    -50%
+  );
   white-space: nowrap;
   padding: 3px 14px;
   border-radius: 999px;
@@ -1760,18 +1829,12 @@ main.journey .story-map {
 .earlier-tests[open] > summary {
   margin-bottom: 12px;
 }
-/* The place picture on the reading card, instead of a title. */
+/* The place picture on the reading card, instead of a title (sized in .reading-top). */
 .story-card-picture {
-  width: 84px;
-  height: 84px;
   border-radius: 18px;
   background: #dcefd3;
   display: grid;
   place-items: center;
-  margin: clamp(20px, 4vw, 40px) clamp(20px, 6vw, 72px) 0;
-}
-.story-card-picture + .passage {
-  padding-top: 18px;
 }
 @media (max-width: 600px) {
   .topbar .journey-head {
@@ -1780,13 +1843,5 @@ main.journey .story-map {
   }
   .journey-head h1 {
     font-size: 1.25rem;
-  }
-  .story-card-picture {
-    width: 72px;
-    height: 72px;
-    margin: 18px 18px 0;
-  }
-  .story-card-picture + .passage {
-    padding-top: 12px;
   }
 }
