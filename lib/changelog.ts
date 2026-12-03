@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-03T21:29:00Z",
+    title: "Small words like “über” are no longer asked about or listed as practice words",
+    details: [
+      "Small grammar words such as “der” or “einem” are never picked as a hard word for the reading buddy to ask about, because asking what they mean makes no sense. “Über” slipped through because of its ü. In the Flocke journey it comes up in several stops, so the buddy could ask about it, or it could show up in the practice words. It now counts as a grammar word like the others (“für” too).",
+      "A few more everyday small words are now treated the same way: mein, meine, meinem (and dein, deine…), kann, habe, hast, habt, bist, beim and ihnen. If one of them is read slowly, the buddy asks about its sentence instead, just as it already did for “der”, “ist” or “seine”.",
+      "Nothing else changes: real words such as “Mähne”, “Brücke” or “überall” are still asked about as before.",
+    ],
+  },
+  {
     time: "2026-12-02T18:35:04Z",
     title: "Story map: words turn green as she reads them",
     details: [

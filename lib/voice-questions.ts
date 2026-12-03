@@ -39,13 +39,16 @@ export type VoiceResult = {
 };
 
 // Grammar words: asking "what does 'einem' mean?" makes no sense, so a hard
-// grammar word becomes a question about its sentence instead.
+// grammar word becomes a question about its sentence instead. Written as
+// normalizeWord gives them: lowercase, umlauts kept ("über"), ß as ss.
 const GRAMMAR_WORDS = new Set(
   (
-    "der die das dem den des ein eine einen einem einer eines kein keine im in am an auf aus bei mit " +
-    "nach von vom zu zum zur fuer uber ueber unter vor hinter neben durch ohne um und oder aber weil wenn " +
-    "dass denn als wie so ist sind war hat haben wird er sie es wir ihr ich du sein seine seinen seinem " +
-    "seiner ihre ihren ihrem ihrer sich mich dich uns euch nicht auch noch schon sehr dann " +
+    "der die das dem den des ein eine einen einem einer eines kein keine im in am an auf aus bei beim mit " +
+    "nach von vom zu zum zur für fuer über uber ueber unter vor hinter neben durch ohne um und oder aber weil wenn " +
+    "dass denn als wie so ist sind war bin bist hat haben habe hast habt wird kann kannst können " +
+    "er sie es wir ihr ich du ihm ihn ihnen sein seine seinen seinem seiner ihre ihren ihrem ihrer " +
+    "mein meine meinen meinem meiner dein deine deinen deinem deiner " +
+    "sich mich dich uns euch nicht auch noch schon sehr dann " +
     "the a an in on at of to for from with into under over and or but because when that this these " +
     "those is are was were has have had he she it they we you his her its their them"
   ).split(" "),

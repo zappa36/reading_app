@@ -8,6 +8,7 @@ import {
   agentFirstMessage,
   cleanAgentText,
   describeVoiceAnswers,
+  isAskableWord,
   midSentencePausedShare,
   toVoiceAnswer,
   buildAgentPrompt,
@@ -43,6 +44,18 @@ test("pickHardSpots asks about a single word, and about the sentence for grammar
     ["word: Mähne", "sentence: Am Morgen sucht Mia ", "sentence: Er sitzt traurig unt"],
   );
   assert.match(spots[2].why, /"traurig" \(read slowly\); "Bach" \(hard to understand\)/);
+});
+
+test("isAskableWord skips grammar words, including ones with umlauts", () => {
+  // normalizeWord keeps umlauts, so the list needs "über", not only "ueber".
+  assert.equal(isAskableWord("über"), false);
+  assert.equal(isAskableWord("Über"), false);
+  assert.equal(isAskableWord("für"), false);
+  for (const w of ["mein", "meine", "meinem", "kann", "habe", "hast", "habt", "bist", "beim", "ihnen"]) {
+    assert.equal(isAskableWord(w), false, w);
+  }
+  // Real words stay askable, also ones that start like a grammar word.
+  for (const w of ["Mähne", "überall", "Brücke", "Flocke"]) assert.equal(isAskableWord(w), true, w);
 });
 
 test("pickHardSpots keeps the hardest spots when there are too many, in story order", () => {
