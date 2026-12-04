@@ -157,6 +157,7 @@ export function Feedback({
   readingBadge,
   hardPlaces,
   hardPlacesAsked,
+  workExtra,
 }: {
   idPrefix: string;
   summary: string | null;
@@ -170,6 +171,7 @@ export function Feedback({
   readingBadge?: string;
   hardPlaces: HardPlaceResult[]; // with answers once asked, else the places the buddy will ask about
   hardPlacesAsked: boolean;
+  workExtra?: ReactNode; // shown under "What to work on", e.g. the story map's word cards
 }) {
   const [placesOpen, setPlacesOpen] = useState(false);
   const answersLang = lang;
@@ -242,16 +244,20 @@ export function Feedback({
       id: "work",
       label: "What to work on",
       badge: review ? `${review.words.length} ${review.words.length === 1 ? "word" : "words"}` : undefined,
-      render: () =>
-        review ? (
-          <section className="card">
-            <WordsAndAreas review={review} lang={lang} />
-          </section>
-        ) : (
-          <p className="muted card">
-            Shown after the spoken questions: the hard words from the reading are checked against the answers.
-          </p>
-        ),
+      render: () => (
+        <>
+          {review ? (
+            <section className="card">
+              <WordsAndAreas review={review} lang={lang} />
+            </section>
+          ) : (
+            <p className="muted card">
+              Shown after the spoken questions: the hard words from the reading are checked against the answers.
+            </p>
+          )}
+          {workExtra}
+        </>
+      ),
     },
     {
       id: "answers",

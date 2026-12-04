@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:21:18Z",
+    title: "Word cards, step 9: the cards in the results",
+    details: [
+      "In the results under the map, open a stop and go to \"What to work on\": a new \"Word cards\" table lists each card she got at that stop: the word, whether it was new or came back from an earlier stop, pictures or Italian words, and how it went (right first time, how many tries, or not answered). It also says when a grown-up skipped the cards.",
+      "The CSV export has two new columns after \"questions_skipped\": \"cards\" (each word with the same details) and \"cards_right_first_try\" (for example \"2 of 3\"). Both are empty for stops without cards.",
+    ],
+  },
+  {
     time: "2026-12-04T10:18:27Z",
     title: "Word cards, step 8: the cards come after the buddy",
     details: [

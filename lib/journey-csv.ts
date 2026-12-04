@@ -7,9 +7,12 @@ import { journeyById } from "./journeys.ts";
 import { stopStory, type JourneyRun } from "./journey-progress.ts";
 import { readingCsvCells, readingCsvHeader } from "./reading-results.ts";
 import type { Settings } from "./sentences.ts";
+import { describeRound } from "./word-card-round.ts";
+import { deckFor } from "./word-cards.ts";
 
 export const JOURNEY_CSV_HEADER: string[] = [
   "reader", "language", "journey_version", "stop", "place", "time", "questions_skipped",
+  "cards", "cards_right_first_try", // the word cards after the questions, if there were any
   ...readingCsvHeader(false),
 ];
 
@@ -18,12 +21,15 @@ export function journeyCsvRows(runs: JourneyRun[], settings: Settings): (string 
   const rows: (string | number)[][] = [];
   for (const run of runs) {
     const journey = journeyById(run.journeyId, run.version);
+    const deck = deckFor(run.journeyId, run.version);
     run.stops.forEach((stop, i) => {
       const a = stop.reading;
       if (!a) return;
+      const cards = describeRound(stop.cards, deck, run.language);
       rows.push([
         run.reader, run.language, run.version, i + 1, journey?.stops[i]?.place ?? "",
         new Date(a.createdAt).toLocaleString(), stop.questionsSkipped ? "yes" : "no",
+        cards.cards, cards.rightFirstTry,
         ...readingCsvCells(a, stop.voice, stopStory(run, i), settings, false),
       ]);
     });

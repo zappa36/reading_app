@@ -7,6 +7,7 @@ import type { CardDeck, CardEntry } from "./word-cards.ts";
 import {
   cardCandidates,
   chooseRound,
+  describeRound,
   dueWords,
   firstOpenCard,
   practiceOrder,
@@ -173,4 +174,36 @@ test("cardCandidates: this stop's words with a card, one per entry, with the sen
   assert.deepEqual(ids(cardCandidates({ ...opts, canShow: (e) => e.id !== "eule" })), ["zittert"]);
   // A review word that isn't one of the hard words gets the first sentence it is in.
   assert.equal(cardCandidates({ ...opts, ordered: ["Eule"], hardWords: [] })[0].sentence, "Die kleine Eule zittert.");
+});
+
+test("describeRound: each card's word, new or earlier, picture or Italian, and how it went", () => {
+  const berg: CardEntry = {
+    id: "berg",
+    display: { de: "der Berg", en: "the mountain" },
+    italian: "la montagna",
+    forms: { de: ["Berg"], en: ["mountain"] },
+    kind: "picture",
+    picture: "berg",
+    others: ["hund", "fluss"],
+  };
+  const withBerg: CardDeck = { ...deck, entries: [...deck.entries, berg] };
+  const twoWrong: CardShown = { ...shown("a", 0, "missed"), isNew: false, wrongTaps: ["a-x", "a-y"] };
+  const r = round([shown("berg", 1, "right"), twoWrong, shown("b", 1, "open")]);
+  assert.deepEqual(describeRound(r, withBerg, "de"), {
+    cards: "der Berg (new, picture, right first time) | a (earlier, Italian, 3 tries) | b (new, Italian, not answered)",
+    rightFirstTry: "1 of 3",
+  });
+  assert.equal(describeRound(r, withBerg, "en").cards.split(" | ")[0], "the mountain (new, picture, right first time)");
+  const oneWrong = round([shown("a", 0, "missed")]);
+  assert.deepEqual(describeRound(oneWrong, deck, "de"), { cards: "a (new, Italian, 2 tries)", rightFirstTry: "0 of 1" });
+});
+
+test("describeRound: no round, or a card no longer in the deck", () => {
+  assert.deepEqual(describeRound(undefined, deck, "de"), { cards: "", rightFirstTry: "" });
+  const gone = round([{ ...shown("gone", 0, "right"), word: "Gone" }]);
+  assert.deepEqual(describeRound(gone, deck, "de"), { cards: "Gone (new, right first time)", rightFirstTry: "1 of 1" });
+  assert.deepEqual(describeRound(gone, undefined, "de"), { cards: "Gone (new, right first time)", rightFirstTry: "1 of 1" });
+  const noGerman: CardDeck = { ...deck, entries: [{ ...italian("there"), display: { de: "", en: "there" } }] };
+  const there = round([{ ...shown("there", 0, "right"), word: "There" }]);
+  assert.equal(describeRound(there, noGerman, "de").cards, "There (new, Italian, right first time)");
 });

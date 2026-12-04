@@ -12,7 +12,9 @@ import { stopStory, type JourneyRun } from "@/lib/journey-progress";
 import { analyseReading, fmt, understandingOf, UNDERSTOOD_SHORT } from "@/lib/reading-results";
 import { SETTINGS } from "@/lib/sentences";
 import { summariseVoice, type VoiceSummary } from "@/lib/voice-questions";
+import { deckFor } from "@/lib/word-cards";
 import { AttemptFeedback } from "./attempt-feedback";
+import { CardResults } from "./card-results";
 import { LocalTime } from "./local-time";
 import { VoiceAnswers } from "./voice-questions";
 
@@ -218,6 +220,9 @@ function StopResults({
           onChange({ ...run, stops: run.stops.map((s, i) => (i === index ? { ...s, voice } : s)) })
         }
         before={note}
+        workExtra={
+          stop.cards && <CardResults round={stop.cards} deck={deckFor(run.journeyId, run.version)} language={run.language} />
+        }
       />
     </section>
   );

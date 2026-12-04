@@ -171,3 +171,31 @@ export function firstOpenCard(round: CardRound): number {
   const i = round.cards.findIndex((c) => c.answeredAt === null);
   return i >= 0 ? i : round.cards.length - 1;
 }
+
+/** How a card went, for the grown-ups: "right first time", "3 tries" or "not answered". */
+export function cardResult(card: CardShown): string {
+  if (card.answeredAt === null) return "not answered";
+  return card.wrongTaps.length === 0 ? "right first time" : `${card.wrongTaps.length + 1} tries`;
+}
+
+/** The word as the card showed it: the entry's word in the child's language, else the form she read. */
+export function cardWord(card: CardShown, deck: CardDeck | undefined, language: Language): string {
+  return (deck && entryById(deck, card.entryId)?.display[language]) || card.word;
+}
+
+/** For the CSV: "der Berg (new, picture, right first time) | plötzlich (earlier, Italian, 3 tries)" and "1 of 2". */
+export function describeRound(
+  round: CardRound | undefined,
+  deck: CardDeck | undefined,
+  language: Language,
+): { cards: string; rightFirstTry: string } {
+  if (!round) return { cards: "", rightFirstTry: "" };
+  const cards = round.cards.map((card) => {
+    const entry = deck && entryById(deck, card.entryId);
+    const kind = entry ? (entry.kind === "picture" ? "picture" : "Italian") : null;
+    const about = [card.isNew ? "new" : "earlier", kind, cardResult(card)].filter(Boolean).join(", ");
+    return `${cardWord(card, deck, language)} (${about})`;
+  });
+  const right = round.cards.filter(rightFirstTry).length;
+  return { cards: cards.join(" | "), rightFirstTry: `${right} of ${round.cards.length}` };
+}

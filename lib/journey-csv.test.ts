@@ -2,7 +2,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FLOCKE, stopText } from "./journeys.ts";
-import { newJourneyRun, withReading, withStopDone, type JourneyRun } from "./journey-progress.ts";
+import {
+  newJourneyRun,
+  withCards,
+  withQuestionsDone,
+  withReading,
+  withStopDone,
+  withStopFinished,
+  type JourneyRun,
+} from "./journey-progress.ts";
+import type { CardShown } from "./word-card-round.ts";
 import { JOURNEY_CSV_HEADER, journeyCsvRows } from "./journey-csv.ts";
 import { SETTINGS } from "./sentences.ts";
 import type { Attempt, ScribeWord } from "./compare.ts";
@@ -55,6 +64,7 @@ function runWithTwoStops(): JourneyRun {
 test("the CSV columns: the stop's own, then the earlier Speech test's (without the browser's recognition)", () => {
   assert.deepEqual(JOURNEY_CSV_HEADER, [
     "reader", "language", "journey_version", "stop", "place", "time", "questions_skipped",
+    "cards", "cards_right_first_try",
     "text", "note", "recording_s",
     "understood", "story_questions_pct", "hard_place_questions_pct", "reading_profile", "voice_answers",
     "words_to_practise", "areas_to_improve",
@@ -124,4 +134,30 @@ test("rows follow the runs and their stops in order; a run of an old journey ver
   assert.equal(rows[1][at("journey_version")], "0");
   assert.equal(rows[1][at("understood")], "partly");
   assert.match(String(rows[1][at("wpm")]), /^1[12]\d$/);
+});
+
+test("a stop's word cards fill two columns; a stop finished before the cards leaves them empty", () => {
+  const card = (entryId: string, word: string, choices: string[], wrongTaps: string[], isNew: boolean): CardShown => ({
+    entryId, word, sentence: "", stop: 0, isNew, right: choices[0], choices, wrongTaps, answeredAt: now.toISOString(),
+  });
+  let run = newJourneyRun(FLOCKE, "Sofia", "de", "r4", now);
+  run = withQuestionsDone(withReading(run, 0, readingOf(run, 0)), 0, voice);
+  run = withCards(run, 0, {
+    chosenAt: now.toISOString(),
+    waiting: [],
+    cards: [
+      card("zittern", "zittert", ["zittern", "schlafen", "singen"], [], true),
+      card("jetzt", "Jetzt", ["adesso", "sotto", "tanto"], ["sotto"], true),
+    ],
+  });
+  run = withStopFinished(run, 0, now);
+  const at = (name: string) => JOURNEY_CSV_HEADER.indexOf(name);
+  const [row] = journeyCsvRows([run], SETTINGS);
+  assert.equal(row.length, JOURNEY_CSV_HEADER.length);
+  assert.equal(row[at("cards")], "zittert (new, picture, right first time) | jetzt (new, Italian, 2 tries)");
+  assert.equal(row[at("cards_right_first_try")], "1 of 2");
+  for (const before of journeyCsvRows([runWithTwoStops()], SETTINGS)) {
+    assert.equal(before[at("cards")], "");
+    assert.equal(before[at("cards_right_first_try")], "");
+  }
 });

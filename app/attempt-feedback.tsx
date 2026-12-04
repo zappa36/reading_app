@@ -35,6 +35,7 @@ export function AttemptFeedback({
   onVoiceChange,
   before,
   browserLang,
+  workExtra,
 }: {
   idPrefix: string;
   attempt: Attempt;
@@ -43,6 +44,7 @@ export function AttemptFeedback({
   onVoiceChange?: (v: VoiceResult) => void; // lets the grown-up change the buddy's results
   before?: ReactNode; // shown at the top of the overview
   browserLang?: string; // the browser's own speech recognition listened too (the earlier Speech test)
+  workExtra?: ReactNode; // shown under "What to work on", e.g. the story map's word cards
 }) {
   const r = analyseReading(a, story, SETTINGS); // names (Flocke) are left out of the hard words
   const f = r.fluency;
@@ -226,6 +228,7 @@ export function AttemptFeedback({
       readingBadge={f?.wpm ? `${Math.round(f.wpm)} wpm` : undefined}
       hardPlaces={voice && canAsk ? hardPlaceResults(a.sentence, voice) : []}
       hardPlacesAsked={Boolean(voice)}
+      workExtra={workExtra}
     />
   );
 }
