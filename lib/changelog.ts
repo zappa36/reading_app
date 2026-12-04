@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T09:45:57Z",
+    title: "Word cards: build plan written (waiting for your OK)",
+    details: [
+      "The step-by-step build plan for the word cards is written, in 12 steps: the word list, choosing the cards, saving them with the journey, the word sounds, a grown-ups' page with every card, the card screen, the cards after the buddy, the results for grown-ups, and then the pictures in three batches.",
+      "The three sample cards you approved are saved with the project, so the pictures in the app match them.",
+      "Nothing changes in the app yet.",
+    ],
+  },
+  {
     time: "2026-12-04T09:33:49Z",
     title: "Word cards plan approved",
     details: [
