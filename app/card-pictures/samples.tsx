@@ -1,6 +1,7 @@
 // The nine sample pictures approved on the design canvas
 // (docs/superpowers/specs/2026-12-03-word-card-samples/), as drawings for a 200×200 picture.
 
+import type { PictureId } from "@/lib/card-pictures";
 import type { Drawing } from "./index";
 import { Owl } from "./parts";
 
@@ -185,4 +186,4 @@ const zittern: Drawing = () => (
   </g>
 );
 
-export const SAMPLES = { berg, hund, fluss, eichhoernchen, fisch, schnecke, singen, schlafen, zittern } satisfies Record<string, Drawing>;
+export const SAMPLES = { berg, hund, fluss, eichhoernchen, fisch, schnecke, singen, schlafen, zittern } satisfies Partial<Record<PictureId, Drawing>>;

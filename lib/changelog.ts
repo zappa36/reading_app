@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:36:28Z",
+    title: "Word cards, step 10: the pictures for stops 1 and 2",
+    details: [
+      "57 new pictures are drawn, in the style of the samples: everything the cards of the meadow and the forest need (the night, the storm, the elephant, the wet owl, Flocke running, standing, yawning, listening and afraid on the bridge, the squirrel jumping and waving, Mama Eule, the glow-worms, and more).",
+      "You can see them all on the \"Word cards\" page (under the map, \"see all word cards\"). The cards of stops 1 and 2 can now come up for her; the pictures for stops 3 to 7 come next.",
+    ],
+  },
+  {
     time: "2026-12-04T10:21:18Z",
     title: "Word cards, step 9: the cards in the results",
     details: [
