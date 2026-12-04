@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:18:27Z",
+    title: "Word cards, step 8: the cards come after the buddy",
+    details: [
+      "On the story map, after the questions with the voice buddy (or after \"Skip the questions\"), she now gets up to 3 word cards with her own hard words from that stop, before the stars. The steps at the top now read \"Lesen · Fragen · Wörter · Fertig\".",
+      "From the second stop on, a word from an earlier stop comes back when it's due: one she got wrong or needed help with comes first. If she has no hard words at a stop and nothing is due, the cards are left out.",
+      "If she leaves in the middle of the cards, she comes back to the same card. Grown-ups can press \"Skip the cards\" under the cards to go straight to the stars.",
+      "For now only the cards with Italian words and the cards whose three pictures are already drawn can come up; the others come once their pictures are drawn in the next steps.",
+    ],
+  },
+  {
     time: "2026-12-04T10:13:38Z",
     title: "Word cards, step 7: the card screen",
     details: [

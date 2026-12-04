@@ -58,9 +58,15 @@ How a journey works:
    then **Stopp** (up to 4 minutes). **Record the reading again** is there if something went wrong.
 3. **Weiter zu den Fragen →**: the voice buddy asks the stop's 2 questions, then up to 2 about
    places where her reading was hard (see **Questions by voice** below).
-4. Stars ("Super gemacht!") and **Zur Karte**: the stop gets a tick and the next one opens. There
+4. **Word cards:** up to 3 cards with her own hard words from the stop (and, from stop 2, a word
+   from an earlier stop that comes back, the ones she missed first). Each card shows the word and
+   three pictures, or three Italian words for words that can't be drawn; when she taps the right
+   one she hears the word and sees its sentence from the story, then **Weiter**. A stop with no
+   hard words goes straight on. **For grown-ups → See all word cards** under the map shows every
+   card (`/word-cards`); a card only comes up once its three pictures are drawn.
+5. Stars ("Super gemacht!") and **Zur Karte**: the stop gets a tick and the next one opens. There
    is no daily limit; you decide when it's enough for the day.
-5. After stop 7 the big tree becomes **Letzte Fragen**: the buddy asks 3 questions about the
+6. After stop 7 the big tree becomes **Letzte Fragen**: the buddy asks 3 questions about the
    whole story (tell it briefly, who helped on the way, why Flocke made the journey). Then a
    celebration ("Ihr habt es geschafft!"), and the map shows the journey as finished, with a star
    on the big tree.
@@ -69,11 +75,13 @@ How a journey works:
   the map chooses whose journey it shows (it starts with the last reader). A new journey needs a
   name in the Reader box: with an empty box, **Los geht's** asks for the name first. **Journeys in
   this browser** lists every saved journey (reader, language, how far); click one to show it. A reload or a closed
-  tab keeps her place: a stop she has read but not answered starts at the questions next time.
+  tab keeps her place: a stop she has read but not answered starts at the questions next time, and
+  a stop left during the word cards comes back at the first card not answered yet.
   **Back to the map** during the questions pauses the stop: the questions start again next time.
 - **If the buddy can't run** (no microphone, a connection problem), **Skip the questions** under
   the buddy goes on without them (the stop, or at the end the journey, is finished); the results
-  show "skipped".
+  show "skipped". The cards come after skipped questions too (with her slow words), and **Skip the
+  cards** under them finishes the stop without them (the words not answered come back later).
 - **Start the journey again** under For grown-ups starts a new journey at stop 1 (if the journey
   isn't finished, it asks first); the old journey's results stay in the list.
 - **Deutsch / English:** English lets a parent try the journey: the story and the buddy are in

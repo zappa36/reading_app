@@ -2,7 +2,7 @@
 
 // The story journey "Flocke und die kleine Eule": a map of 7 stops. At each
 // stop the child reads one passage aloud (one recording), the voice buddy asks
-// about it, a stars screen, then back to the map. After the last stop the final
+// about it, up to 3 word cards with her hard words, a stars screen, then back to the map. After the last stop the final
 // buddy asks about the whole story, then a celebration. Progress is saved per
 // reader and language in this browser (lib/journey-runs.ts).
 
@@ -16,20 +16,27 @@ import {
   nextStep,
   savedJourneys,
   stopPhase,
+  withCards,
   withFinal,
+  withQuestionsDone,
   withReading,
-  withStopDone,
+  withStopFinished,
   type JourneyRun,
   type NextStep,
 } from "@/lib/journey-progress";
 import { getJourneyRuns, getServerJourneyRuns, saveJourneyRun, subscribeJourneyRuns } from "@/lib/journey-runs";
 import { finalBuddy, stopBuddy } from "@/lib/journey-questions";
+import { chooseStopRound } from "@/lib/journey-cards";
+import { roundFinished, withCardTap } from "@/lib/word-card-round";
+import { deckFor } from "@/lib/word-cards";
 import { getAttempts, getServerAttempts, subscribe as subscribeAttempts } from "@/lib/attempts";
 import { getRuns, getServerRuns, subscribeRuns } from "@/lib/benchmark-runs";
 import type { BenchmarkRun } from "@/lib/benchmarks";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import type { VoiceResult } from "@/lib/voice-questions";
 import { VoiceQuestions } from "./voice-questions";
+import { CardRoundScreen } from "./card-round";
+import { canShowEntry } from "./card-pictures";
 import { PageNav, Steps, TopBar } from "./ui";
 import { DoneCard, ReadingCard } from "./child-screens";
 import { PlacePicture, StoryMap } from "./story-map";
@@ -57,7 +64,7 @@ const CHILD: Record<
   }
 > = {
   de: {
-    steps: ["Lesen", "Fragen", "Fertig"],
+    steps: ["Lesen", "Fragen", "Wörter", "Fertig"],
     next: "Weiter zu den Fragen →",
     doneTitle: "Super gemacht!",
     doneSub: "Flocke und die kleine Eule gehen weiter.",
@@ -69,7 +76,7 @@ const CHILD: Record<
     allStops: (of) => `Alle ${of} Stopps geschafft`,
   },
   en: {
-    steps: ["Read", "Questions", "Done"],
+    steps: ["Read", "Questions", "Words", "Done"],
     next: "On to the questions →",
     doneTitle: "Well done!",
     doneSub: "Flocke and the little owl walk on.",
@@ -189,9 +196,43 @@ export default function JourneyPage() {
     return false;
   }
 
-  function finishStop(index: number, voice: VoiceResult | null, fromVisit: number) {
+  /**
+   * The buddy's answers, or null when a grown-up skipped the questions: the stop's word cards are chosen
+   * (once) and come next; with no cards to show, the stop is finished and the stars screen comes.
+   */
+  function finishQuestions(index: number, voice: VoiceResult | null, fromVisit: number) {
     if (!run || fromVisit !== visitOnScreen.current) return;
-    updateRun(run.id, (r) => (r.stops[index].finishedAt ? r : withStopDone(r, index, voice, new Date())));
+    updateRun(run.id, (r) => {
+      if (stopPhase(r, index) !== "questions") return r;
+      const answered = withQuestionsDone(r, index, voice);
+      const round = chooseStopRound(answered, index, SETTINGS, new Date(), Math.random, canShowEntry);
+      return round ? withCards(answered, index, round) : withStopFinished(answered, index, new Date());
+    });
+    if (getJourneyRuns().find((r) => r.id === run.id)?.stops[index].finishedAt) showStars(index);
+  }
+
+  /** A tap on a word card, saved straight away (so leaving and coming back shows the same card). */
+  function tapCard(index: number, cardIndex: number, choice: string) {
+    if (!run) return;
+    updateRun(run.id, (r) => {
+      const round = r.stops[index].cards;
+      return round && !r.stops[index].finishedAt ? withCards(r, index, withCardTap(round, cardIndex, choice, new Date())) : r;
+    });
+  }
+
+  /** After the last card, or when a grown-up skips the cards (the unanswered ones then wait for later stops). */
+  function finishCards(index: number, skipped: boolean) {
+    if (!run) return;
+    updateRun(run.id, (r) => {
+      if (r.stops[index].finishedAt) return r;
+      const round = r.stops[index].cards;
+      const kept = skipped && round && !roundFinished(round) ? withCards(r, index, { ...round, skipped: true }) : r;
+      return withStopFinished(kept, index, new Date());
+    });
+    showStars(index);
+  }
+
+  function showStars(index: number) {
     setDoneIndex(index);
     setShowDone(true);
   }
@@ -231,10 +272,12 @@ export default function JourneyPage() {
     const index = step.kind === "stop" ? step.index : -1;
     const stop = run.stops[index];
     const onQuestions = !showDone && atQuestions && stopPhase(run, index) === "questions";
+    const onCards = !showDone && stopPhase(run, index) === "cards";
+    const deck = deckFor(run.journeyId, run.version);
     const grownUps = (
       <div className="grownups" role="group" aria-label="For grown-ups" lang="en">
         <span className="muted">For grown-ups:</span>
-        {language !== "en" && !showDone && !onQuestions && (
+        {language !== "en" && !showDone && !onQuestions && !onCards && (
           <button onClick={() => setShowEnglish(!showEnglish)} aria-pressed={showEnglish}>
             {showEnglish ? "Hide English" : "Show English"}
           </button>
@@ -260,14 +303,46 @@ export default function JourneyPage() {
           questionsAbout="this part of the story"
           questions={buddy.questions}
           hardSpots={buddy.hardSpots}
-          onDone={(voice) => finishStop(index, voice, visit)}
+          onDone={(voice) => finishQuestions(index, voice, visit)}
           footer={
-            <button className="link" onClick={() => finishStop(index, null, visit)}>
+            <button className="link" onClick={() => finishQuestions(index, null, visit)}>
               Skip the questions
             </button>
           }
         />
       );
+    } else if (onCards && stop.cards && deck) {
+      screen = (
+        <CardRoundScreen
+          key={`${run.id}-${index}-${visit}-cards`}
+          round={stop.cards}
+          deck={deck}
+          language={language}
+          onTap={(cardIndex, choice) => tapCard(index, cardIndex, choice)}
+          onFinish={() => finishCards(index, false)}
+          footer={
+            <aside className="grownups-note" lang="en" aria-label="For grown-ups">
+              <p className="grownups-title">For grown-ups</p>
+              <p>
+                Word cards with the child&apos;s hard words from this stop, and words from earlier stops coming back. She
+                reads the word and taps the picture (or the Italian word) that fits; when she finds it, she hears the word.
+              </p>
+              <div className="grownups-links">
+                <button className="link" onClick={() => finishCards(index, true)}>
+                  Skip the cards
+                </button>
+              </div>
+            </aside>
+          }
+        />
+      );
+    } else if (onCards) {
+      // The questions are done but there is no round to show (it couldn't be chosen): never get stuck here.
+      const toMap = () => {
+        finishCards(index, false);
+        backToMap();
+      };
+      screen = <DoneCard lang={language} title={say.doneTitle} sub={say.doneSub} button={say.toMap} onButton={toMap} />;
     } else {
       const text = stopText(journey, index, language);
       screen = (
@@ -307,7 +382,7 @@ export default function JourneyPage() {
     }
     return (
       <>
-        <TopBar middle={<Steps steps={say.steps} current={showDone ? 2 : onQuestions ? 1 : 0} lang={language} />}>
+        <TopBar middle={<Steps steps={say.steps} current={showDone ? 3 : onCards ? 2 : onQuestions ? 1 : 0} lang={language} />}>
           {grownUps}
         </TopBar>
         <main className="child">{screen}</main>
@@ -341,7 +416,7 @@ export default function JourneyPage() {
     }
     return (
       <>
-        <TopBar middle={<Steps steps={say.steps.slice(1)} current={showDone ? 1 : 0} lang={language} />}>
+        <TopBar middle={<Steps steps={[say.steps[1], say.steps[3]]} current={showDone ? 1 : 0} lang={language} />}>
           <div className="grownups" role="group" aria-label="For grown-ups" lang="en">
             <span className="muted">For grown-ups:</span>
             <button onClick={backToMap}>Back to the map</button>
