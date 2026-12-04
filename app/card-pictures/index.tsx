@@ -8,11 +8,12 @@ import { PICTURES, type PictureId } from "@/lib/card-pictures";
 import type { CardEntry } from "@/lib/word-cards";
 import { SAMPLES } from "./samples";
 import { STOPS_1_2 } from "./stops-1-2";
+import { STOPS_3_5 } from "./stops-3-5";
 
 /** The inside of a 200×200 picture. */
 export type Drawing = () => ReactElement;
 
-export const DRAWINGS: Partial<Record<PictureId, Drawing>> = { ...SAMPLES, ...STOPS_1_2 };
+export const DRAWINGS: Partial<Record<PictureId, Drawing>> = { ...SAMPLES, ...STOPS_1_2, ...STOPS_3_5 };
 
 export function isDrawn(id: PictureId): boolean {
   return DRAWINGS[id] !== undefined;

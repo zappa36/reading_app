@@ -406,3 +406,46 @@ export function Snowflake({ x, y, r = 7 }: { x: number; y: number; r?: number })
     />
   );
 }
+
+/** Points along a quadratic curve, for planks and stepping stones. */
+export function along(x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, n: number): [number, number][] {
+  return Array.from({ length: n }, (_, i) => {
+    const t = (i + 0.5) / n;
+    const x = (1 - t) ** 2 * x0 + 2 * t * (1 - t) * cx + t ** 2 * x1;
+    const y = (1 - t) ** 2 * y0 + 2 * t * (1 - t) * cy + t ** 2 * y1;
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+  });
+}
+
+/** A rope bridge from (x0, y0) to (x1, y0), sagging to `sag` in the middle. */
+export function RopeBridge({ x0, x1, y0, sag }: { x0: number; x1: number; y0: number; sag: number }) {
+  const cx = (x0 + x1) / 2;
+  const planks = along(x0, y0, cx, y0 + 2 * sag, x1, y0, 11);
+  const rail = y0 - 30;
+  return (
+    <g>
+      <path d={`M${x0} ${rail} Q${cx} ${rail + 2 * sag} ${x1} ${rail}`} stroke="#8A6A47" strokeWidth="3" fill="none" />
+      {planks.map(([px, py], i) => {
+        const t = (i + 0.5) / planks.length;
+        const ry = (1 - t) ** 2 * rail + 2 * t * (1 - t) * (rail + 2 * sag) + t ** 2 * rail;
+        return <path key={`r${i}`} d={`M${px} ${py} L${px} ${ry.toFixed(1)}`} stroke="#8A6A47" strokeWidth="1.5" />;
+      })}
+      <path d={`M${x0} ${y0} Q${cx} ${y0 + 2 * sag} ${x1} ${y0}`} stroke="#6B4E33" strokeWidth="3" fill="none" />
+      {planks.map(([px, py], i) => (
+        <rect key={i} x={px - 4.5} y={py - 3} width="9" height="9" rx="1.5" fill="#B88A55" stroke="#8A6A47" strokeWidth="1.5" />
+      ))}
+      <rect x={x0 - 4} y={rail - 6} width="8" height={y0 - rail + 12} rx="3" fill="#6B4E33" />
+      <rect x={x1 - 4} y={rail - 6} width="8" height={y0 - rail + 12} rx="3" fill="#6B4E33" />
+    </g>
+  );
+}
+
+/** A leaf on its stalk; (x, y) is the foot of the stalk. */
+export function Leaf({ x, y, angle, fill, scale = 1 }: { x: number; y: number; angle: number; fill: string; scale?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${scale})`}>
+      <path d="M0 0 C14 -16 14 -44 0 -62 C-14 -44 -14 -16 0 0 Z" fill={fill} />
+      <path d="M0 -4 L0 -54 M0 -20 L-7 -28 M0 -20 L7 -28 M0 -36 L-6 -43 M0 -36 L6 -43" stroke="#3F8A4D" strokeWidth="2" fill="none" strokeLinecap="round" />
+    </g>
+  );
+}

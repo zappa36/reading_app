@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:42:02Z",
+    title: "Word cards, step 11: the pictures for stops 3 to 5",
+    details: [
+      "35 more pictures are drawn for the waterfall, the rope bridge and the cave: the glass of water, the logs, the nuts, the splashing and sparkling water, the owl holding on to Flocke's mane, Flocke slipping, shaking herself dry and tripping over a stone, the wobbling bridge, the swing, the song, the glow-worm shining, the numbers 1, 3, 10 and 100, the rainbow, the icicles and the wind.",
+      "They are all on the \"Word cards\" page. The cards of stops 1 to 5 can now come up; the last pictures, for stops 6 and 7, come next.",
+    ],
+  },
+  {
     time: "2026-12-04T10:36:28Z",
     title: "Word cards, step 10: the pictures for stops 1 and 2",
     details: [
