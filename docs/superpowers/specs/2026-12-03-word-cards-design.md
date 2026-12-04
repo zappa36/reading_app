@@ -43,7 +43,7 @@ word again on another day is what makes it stay.
   the owl).
 - A picture that suggests a wrong meaning, or two pictures that could both fit.
 - Red crosses, a "wrong" sound, or anything that makes a wrong tap feel like failing.
-- A day that gets long: the cards should take about two minutes at most.
+- A day that gets long: at most 3 cards per stop, about a minute or two.
 - Getting stuck on the cards (no way on if something breaks).
 
 ## Constraints
@@ -114,16 +114,21 @@ A stop becomes: **Lesen → Fragen → Wörter → Fertig** (the step bar gets a
 
 ### Choosing the round's cards
 
-The round is chosen once, when the cards step starts, and saved with the stop.
+The round is chosen once, when the cards step starts, and saved with the stop. **A round has at most 3
+cards** (3 rounds of picking, each with 3 pictures or 3 Italian words), decided by the owner on 2026-12-04:
 
-1. **New words, at most 3** *(number: Claude's call)*: this stop's practice words, in the order the results
+- **Stop 1:** up to 3 new words.
+- **From stop 2 on:** up to 2 new words, plus 1 earlier word whenever one is due. If there are fewer new
+  words, earlier words fill the gap, still up to 3 cards in all.
+
+1. **New words:** this stop's practice words, in the order the results
    page uses (`reviewAfterQuestions` in `lib/review.ts`: meaning not known, then sentence not understood,
    then understood but hard to read, then not asked). When the questions were skipped there are no answers:
    the reading's hard words are used, in story order. Skipped: names, grammar words, and words that already
    had a card earlier in this journey (those count as earlier words). A word with no entry in the word list
-   is skipped. Hard words beyond the first 3 **wait** for later stops. A word that already had a card and is
+   is skipped. Hard words beyond the ones that fit in the round **wait** for later stops. A word that already had a card and is
    hard again at this stop moves to the front of the earlier words, like a missed word *(Claude's call)*.
-2. **Earlier words, at most 2** *(Claude's call)*: from earlier stops of this journey, in this order:
+2. **Earlier words** *(order: Claude's call)*: from earlier stops of this journey, in this order:
    - words she didn't get right on the first try the last time they came up (oldest first);
    - words waiting from earlier stops;
    - words she got right on the first try that haven't come back yet.
@@ -134,8 +139,7 @@ The round is chosen once, when the cards step starts, and saved with the stop.
 3. **Order of the round:** the new words first, while the story is fresh, then the earlier words
    *(Claude's call)*.
 
-So stop 1 has up to 3 cards and later stops up to 5 (about two minutes). "Start the journey again" starts
-with no card history.
+"Start the journey again" starts with no card history.
 
 ### A card
 
@@ -239,6 +243,6 @@ link this design.
 - Tests: the word list covers every longer word of every stop in both languages; every picture entry has its
   picture and two different other pictures that exist; every Italian entry has three different words; the
   readable copy matches; a sound file exists for every entry and language; choosing the round (order, at most
-  3 new and 2 earlier, waiting words, missed words return until right first time, right words return once,
+  3 cards, 3 new at stop 1, 2 new plus 1 earlier when one is due, earlier words filling the gap, waiting words, missed words return until right first time, right words return once,
   no repeats, the skipped-questions path); progress (the stop finishes after the cards, resume mid-round, old
   journeys).

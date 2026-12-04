@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T09:22:54Z",
+    title: "Word cards plan: at most 3 cards per stop",
+    details: [
+      "The plan now has at most 3 word cards after each stop, each with 3 pictures (or 3 Italian words) to choose from.",
+      "At the first stop, up to 3 of her new hard words. From the second stop on, up to 2 new words plus 1 word from an earlier stop whenever one is due, starting with the ones she missed. If she has fewer new words, earlier words fill the gap.",
+      "Nothing changes in the app yet.",
+    ],
+  },
+  {
     time: "2026-12-03T21:31:18Z",
     title: "Word cards plan written (waiting for your OK)",
     details: [
