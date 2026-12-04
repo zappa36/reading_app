@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:13:38Z",
+    title: "Word cards, step 7: the card screen",
+    details: [
+      "The screen the child will see is built, following the samples you approved: \"Welches Bild passt?\", the word large at the top, three big pictures (or three Italian words) in a row. A wrong pick fades and says \"Schau noch mal!\"; the right one turns green with a tick, the word is spoken, and \"Super!\", a button to hear the word again, the story sentence and \"Weiter\" appear.",
+      "Nothing visible changes in the app yet: the next step puts the cards after the buddy.",
+    ],
+  },
+  {
     time: "2026-12-04T10:11:39Z",
     title: "Word cards, step 6: a page with every word card",
     details: [

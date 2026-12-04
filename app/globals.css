@@ -1901,3 +1901,181 @@ main.journey .story-map {
   font-family: var(--display);
   font-size: 1.1rem;
 }
+
+/* ---------- Word cards: the child's card screen (look from the approved samples) ---------- */
+.card-round {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  padding: clamp(18px, 4vw, 36px) clamp(12px, 3vw, 32px);
+}
+.card-dots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+}
+.card-dots li {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.card-dots li.done {
+  background: var(--go-line);
+}
+.card-dots li.on {
+  background: var(--accent);
+}
+.card-question {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--muted-strong);
+}
+.card-word {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(2.4rem, 8vw, 60px);
+  line-height: 1.1;
+  background: #fff;
+  border: 3px solid var(--line);
+  border-radius: 22px;
+  padding: 10px 28px;
+}
+.card-article {
+  color: #8a90a6;
+  font-weight: 500;
+}
+.card-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 20px);
+  width: 100%;
+  max-width: 760px;
+}
+.card-choice {
+  position: relative;
+  display: block;
+  padding: clamp(5px, 1.2vw, 12px);
+  min-height: 0;
+  border: 5px solid #e1e6f0;
+  border-radius: 26px;
+  background: #fff;
+  transition: opacity 0.25s, border-color 0.25s, background 0.25s;
+}
+.card-choice:hover:not([aria-disabled]) {
+  border-color: #b9c4dc;
+}
+.card-choice .card-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+}
+.card-choices.italian .card-choice {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(1.15rem, 3.6vw, 1.9rem);
+  min-height: clamp(84px, 16vw, 130px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+.card-choice.right {
+  border-color: #1f9d57;
+  background: #e8f6ee;
+}
+.card-choice.faded {
+  opacity: 0.35;
+  cursor: default;
+}
+.card-tick {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #1f9d57;
+  display: grid;
+  place-items: center;
+}
+.card-feedback {
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+.card-again {
+  margin: 10px 0 0;
+  background: #fff1df;
+  color: #874200;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.4rem;
+  border-radius: 999px;
+  padding: 8px 24px;
+}
+.card-super-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.card-super {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 2rem;
+  color: #1f9d57;
+}
+.card-speaker {
+  width: 60px;
+  height: 60px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #3a57d6;
+}
+.card-speaker:hover:not(:disabled) {
+  background: var(--accent-dark);
+}
+.card-sentence {
+  margin: 0;
+  font-size: 1.3rem;
+  max-width: 34ch;
+}
+.card-sentence b {
+  color: #1f9d57;
+}
+.card-next {
+  min-width: 200px;
+}
+@media (max-width: 600px) {
+  .card-word {
+    padding: 8px 18px;
+  }
+  .card-tick {
+    top: -10px;
+    right: -10px;
+    width: 34px;
+    height: 34px;
+  }
+  .card-tick svg {
+    width: 20px;
+    height: 20px;
+  }
+  .card-choice,
+  .card-choices.italian .card-choice {
+    border-width: 4px;
+    border-radius: 18px;
+  }
+}
