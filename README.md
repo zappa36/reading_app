@@ -63,7 +63,7 @@ How a journey works:
    three pictures, or three Italian words for words that can't be drawn; when she taps the right
    one she hears the word and sees its sentence from the story, then **Weiter**. A stop with no
    hard words goes straight on. **For grown-ups → See all word cards** under the map shows every
-   card (`/word-cards`); a card only comes up once its three pictures are drawn.
+   card with its pictures (`/word-cards`). The pictures are drawn in code (`app/card-pictures/`).
 5. Stars ("Super gemacht!") and **Zur Karte**: the stop gets a tick and the next one opens. There
    is no daily limit; you decide when it's enough for the day.
 6. After stop 7 the big tree becomes **Letzte Fragen**: the buddy asks 3 questions about the

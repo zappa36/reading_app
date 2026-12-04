@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PICTURES } from "@/lib/card-pictures";
 import { FLOCKE } from "@/lib/journeys";
 import { FLOCKE_CARDS, choicesOf, entriesByFirstStop, rightChoice, type CardEntry } from "@/lib/word-cards";
-import { CardPicture, isDrawn } from "../card-pictures";
+import { CardPicture } from "../card-pictures";
 import { PageNav, TopBar } from "../ui";
 
 export const metadata: Metadata = {
@@ -46,8 +46,7 @@ export default function WordCardsPage() {
   const deck = FLOCKE_CARDS;
   const byStop = entriesByFirstStop(deck, FLOCKE);
   const pictureCards = deck.entries.filter((e) => e.kind === "picture").length;
-  const pictureIds = Object.keys(PICTURES) as (keyof typeof PICTURES)[];
-  const drawn = pictureIds.filter(isDrawn).length;
+  const pictures = Object.keys(PICTURES).length;
 
   return (
     <>
@@ -66,8 +65,8 @@ export default function WordCardsPage() {
           </p>
           <p className="muted small">
             {deck.entries.length} cards: {pictureCards} with pictures, {deck.entries.length - pictureCards} with Italian
-            words. {drawn} of the {pictureIds.length} pictures are drawn so far; a card only comes up once all three of
-            its pictures are drawn. The same list in words is in <code>content/journeys/flocke-cards.md</code>.
+            words. The {pictures} pictures are drawn in code, in the story map&apos;s style. The same list in words is in{" "}
+            <code>content/journeys/flocke-cards.md</code>.
           </p>
         </section>
         {byStop.map((entries, i) => (
