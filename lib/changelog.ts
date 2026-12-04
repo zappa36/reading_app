@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T09:49:13Z",
+    title: "Word cards, step 1: the shape of the word list",
+    details: [
+      "The first building block of the word cards: how each word's card is written down (the word to show and say, its picture and two other pictures, or its Italian word and two other Italian words), with the three sample words (der Berg, das Eichhörnchen, zittert).",
+      "Nothing changes in the app yet.",
+    ],
+  },
+  {
     time: "2026-12-04T09:45:57Z",
     title: "Word cards: build plan written (waiting for your OK)",
     details: [
