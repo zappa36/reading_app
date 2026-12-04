@@ -1,0 +1,173 @@
+// Choosing a stop's round of word cards, and keeping track of the taps. A round
+// is chosen once, when the questions end, and saved with the stop; words come
+// back at later stops from what the earlier rounds saved. Pure functions, tested
+// with plain Node. The rules are in docs/superpowers/specs/2026-12-03-word-cards-design.md.
+
+import { normalizeWord, sentenceRanges, splitSentences, type HardWord } from "./compare.ts";
+import type { Review } from "./review.ts";
+import type { Language } from "./sentences.ts";
+import { isAskableWord } from "./voice-questions.ts";
+import { choicesOf, entryAt, entryById, rightChoice, type CardDeck, type CardEntry } from "./word-cards.ts";
+
+export const CARDS_PER_ROUND = 3;
+/** New words in a round when an earlier word is due. */
+export const NEW_WHEN_EARLIER_DUE = 2;
+
+/** A word to make a card of: `word` is the form she read, `sentence` the one where it was hard. */
+export type Candidate = { entryId: string; word: string; sentence: string; stop: number };
+
+export type CardShown = Candidate & {
+  isNew: boolean;
+  right: string; // the right choice
+  choices: string[]; // the 3 choices, in screen order
+  wrongTaps: string[]; // wrong choices tapped, each once, in order
+  answeredAt: string | null;
+};
+
+export type CardRound = { chosenAt: string; cards: CardShown[]; waiting: Candidate[]; skipped?: boolean };
+
+/** The words to turn into cards, most important first: the review's words, else the hard words in story order. */
+export function practiceOrder(review: Review | null, hardWords: HardWord[]): string[] {
+  if (review) return review.words.map((w) => w.word);
+  return [...hardWords].sort((a, b) => a.index - b.index).map((h) => h.word);
+}
+
+/** The word without the punctuation around it ("„Mama!“" → "Mama"). */
+function bare(word: string): string {
+  return word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+}
+
+/** This stop's words that have a card, most important first, one per entry. */
+export function cardCandidates(opts: {
+  deck: CardDeck;
+  language: Language;
+  stop: number;
+  text: string;
+  ordered: string[];
+  hardWords: HardWord[];
+  names: string[];
+  canShow?: (e: CardEntry) => boolean; // false: leave the word out (its pictures aren't drawn yet)
+}): Candidate[] {
+  const { deck, language, stop, text } = opts;
+  const names = new Set(opts.names.map(normalizeWord));
+  const sentences = splitSentences(text);
+  const ranges = sentenceRanges(text);
+  const sentenceOf = (form: string): string => {
+    const h = opts.hardWords.find((w) => normalizeWord(w.word) === form);
+    const i = h ? ranges.findIndex((r) => h.index >= r.start && h.index < r.end) : -1;
+    if (i >= 0) return sentences[i];
+    return sentences.find((s) => s.split(/\s+/).some((w) => normalizeWord(w) === form)) ?? "";
+  };
+  const out: Candidate[] = [];
+  for (const word of opts.ordered) {
+    const form = normalizeWord(word);
+    if (!form || names.has(form) || !isAskableWord(word)) continue;
+    const entry = entryAt(deck, language, stop, word);
+    if (!entry || out.some((c) => c.entryId === entry.id) || (opts.canShow && !opts.canShow(entry))) continue;
+    out.push({ entryId: entry.id, word: bare(word), sentence: sentenceOf(form), stop });
+  }
+  return out;
+}
+
+export function rightFirstTry(card: CardShown): boolean {
+  return card.answeredAt !== null && card.wrongTaps.length === 0;
+}
+
+const candidateOf = (c: Candidate): Candidate => ({ entryId: c.entryId, word: c.word, sentence: c.sentence, stop: c.stop });
+
+/** Earlier words due to come back, most urgent first (missed oldest first, then waiting, then right once). */
+export function dueWords(earlier: CardRound[]): Candidate[] {
+  type Seen = {
+    latest: Candidate; // where it last came up
+    answers: { right: boolean; at: number }[]; // answered showings, in order (at = index of the round)
+    firstSeen: number;
+  };
+  const seen = new Map<string, Seen>();
+  const note = (c: Candidate, at: number, answer?: boolean) => {
+    const s = seen.get(c.entryId) ?? { latest: candidateOf(c), answers: [], firstSeen: at };
+    s.latest = candidateOf(c);
+    if (answer !== undefined) s.answers.push({ right: answer, at });
+    seen.set(c.entryId, s);
+  };
+  earlier.forEach((round, at) => {
+    for (const card of round.cards) note(card, at, card.answeredAt === null ? undefined : rightFirstTry(card));
+    for (const w of round.waiting) note(w, at);
+  });
+
+  const missed: [Seen, number][] = [];
+  const waiting: [Seen, number][] = [];
+  const rightOnce: [Seen, number][] = [];
+  for (const s of seen.values()) {
+    const last = s.answers.at(-1);
+    if (!last) waiting.push([s, s.firstSeen]);
+    else if (!last.right) missed.push([s, last.at]);
+    else if (s.answers.length === 1) rightOnce.push([s, last.at]);
+  }
+  const oldestFirst = (list: [Seen, number][]) => list.sort((a, b) => a[1] - b[1]).map(([s]) => s.latest);
+  return [...oldestFirst(missed), ...oldestFirst(waiting), ...oldestFirst(rightOnce)];
+}
+
+/** Fisher–Yates, from the last element. */
+function shuffled<T>(items: T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** The round for a stop, or null when there is nothing to show. */
+export function chooseRound(opts: {
+  deck: CardDeck;
+  candidates: Candidate[];
+  earlier: CardRound[]; // earlier stops' rounds, in stop order
+  now: Date;
+  random: () => number;
+}): CardRound | null {
+  const { deck, earlier, random } = opts;
+  const inDeck = opts.candidates.filter((c) => entryById(deck, c.entryId));
+  const answeredBefore = new Set(earlier.flatMap((r) => r.cards.filter((c) => c.answeredAt !== null).map((c) => c.entryId)));
+  const hardAgain = inDeck.filter((c) => answeredBefore.has(c.entryId));
+  const fresh = inDeck.filter((c) => !answeredBefore.has(c.entryId));
+  const thisStop = new Set(inDeck.map((c) => c.entryId));
+  const due = [...hardAgain, ...dueWords(earlier).filter((c) => !thisStop.has(c.entryId) && entryById(deck, c.entryId))];
+
+  const newCount = Math.min(fresh.length, due.length > 0 ? NEW_WHEN_EARLIER_DUE : CARDS_PER_ROUND);
+  const earlierCount = Math.min(due.length, CARDS_PER_ROUND - newCount);
+  const picked = [...fresh.slice(0, newCount).map((c) => [c, true] as const), ...due.slice(0, earlierCount).map((c) => [c, false] as const)];
+  if (picked.length === 0) return null;
+
+  const cards = picked.map(([c, isNew]): CardShown => {
+    const entry = entryById(deck, c.entryId)!;
+    return { ...candidateOf(c), isNew, right: rightChoice(entry), choices: shuffled(choicesOf(entry), random), wrongTaps: [], answeredAt: null };
+  });
+  // Words that didn't fit wait for a later stop (earlier words that didn't fit are still due anyway).
+  const waiting = [...fresh.slice(newCount), ...hardAgain.slice(earlierCount)].map(candidateOf);
+  return { chosenAt: opts.now.toISOString(), cards, waiting };
+}
+
+/** A tap on one of a card's choices. Taps after the right one, and taps on no choice, change nothing. */
+export function withCardTap(round: CardRound, cardIndex: number, choice: string, now: Date): CardRound {
+  const card = round.cards[cardIndex];
+  if (!card || card.answeredAt !== null || !card.choices.includes(choice)) return round;
+  const next: CardShown =
+    choice === card.right
+      ? { ...card, answeredAt: now.toISOString() }
+      : card.wrongTaps.includes(choice)
+        ? card
+        : { ...card, wrongTaps: [...card.wrongTaps, choice] };
+  if (next === card) return round;
+  return { ...round, cards: round.cards.map((c, i) => (i === cardIndex ? next : c)) };
+}
+
+/** Every card answered. */
+export function roundFinished(round: CardRound): boolean {
+  return round.cards.every((c) => c.answeredAt !== null);
+}
+
+/** The first card not answered yet, else the last card. */
+export function firstOpenCard(round: CardRound): number {
+  const i = round.cards.findIndex((c) => c.answeredAt === null);
+  return i >= 0 ? i : round.cards.length - 1;
+}
