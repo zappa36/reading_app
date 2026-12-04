@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:00:44Z",
+    title: "Word cards, step 2: every word of the story has a card",
+    details: [
+      "Every longer word of all 7 stops, in German and in English, now has exactly one word card: 208 cards in all. 107 of them use pictures (114 pictures to draw, counting the pictures used only as the wrong choices); 101 use three Italian words, for words that can't be drawn, like \"plötzlich\", \"endlich\" or \"wirklich\".",
+      "You (and the teacher) can read the whole list, stop by stop, in content/journeys/flocke-cards.md: each word in German, English and Italian, what its picture shows, and its two other pictures or Italian words. Tell me anything you'd like changed.",
+      "There are more Italian cards than the about 60 in the plan, because the English version of the story needs cards for small words too (\"there\", \"then\", \"don't\"), and a few German words would have needed a picture almost the same as another one (\"scheint\" and \"die Sonne\", \"sieht\" and \"schaut\"), so they get Italian words instead.",
+      "Nothing changes in the app yet.",
+    ],
+  },
+  {
     time: "2026-12-04T09:49:13Z",
     title: "Word cards, step 1: the shape of the word list",
     details: [
