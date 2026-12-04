@@ -124,6 +124,38 @@ test("skipped cards wait", () => {
   assert.deepEqual(ids(dueWords([r3, round([shown("m", 1, "open")], [], true)])), ["m", "r"]); // a skipped showing doesn't count
 });
 
+test("a word hard again that doesn't fit stays due, like a missed word", () => {
+  // "a" and "b" were right twice (done), then both are hard again at stop 3: one fits, the other waits.
+  const r1 = round([shown("a", 0, "right"), shown("b", 0, "right")]);
+  const r2 = round([shown("a", 1, "right"), shown("b", 1, "right")]);
+  const r3 = chooseRound({ deck, candidates: [cand("c", 2), cand("d", 2), cand("a", 2), cand("b", 2)], earlier: [r1, r2], now, random: () => 0 })!;
+  assert.deepEqual(ids(r3.waiting), ["b"]);
+  assert.deepEqual(ids(dueWords([r1, r2, answered(r3)])), ["b", "c", "d"]);
+  // Right once, then hard again and waiting: it goes with the missed words, not after the right-once words.
+  const s1 = round([shown("a", 0, "right")]);
+  const s2 = round([shown("x", 1, "right")], [cand("a", 1)]);
+  const s3 = round([shown("m", 2, "missed")]);
+  assert.deepEqual(ids(dueWords([s1, s2, s3])), ["a", "m", "x"]);
+});
+
+test("a word hard again whose card was skipped stays due", () => {
+  const r1 = round([shown("a", 0, "right")]);
+  const r2 = round([shown("a", 1, "right")]);
+  const r3 = round([{ ...shown("a", 2, "open"), isNew: false }], [], true);
+  assert.deepEqual(ids(dueWords([r1, r2, r3])), ["a"]);
+});
+
+test("a waiting word that is hard again but doesn't fit as new takes the earlier word's place", () => {
+  const r1 = round([shown("e", 0, "right")], [cand("f", 0)]); // "f" waited at stop 1, "e" was right once
+  const r = chooseRound({ deck, candidates: [cand("a", 1), cand("b", 1), cand("f", 1)], earlier: [r1], now, random: () => 0 })!;
+  assert.deepEqual(r.cards.map((c) => [c.entryId, c.isNew]), [["a", true], ["b", true], ["f", false]]);
+  assert.equal(r.cards[2].stop, 1); // with the sentence where it was hard this time
+  assert.deepEqual(ids(r.waiting), []);
+  // Picked as a new word instead, it leaves no earlier word due: 3 new cards.
+  const r2 = chooseRound({ deck, candidates: [cand("f", 1), cand("a", 1), cand("b", 1)], earlier: [round([], [cand("f", 0)])], now, random: () => 0 })!;
+  assert.deepEqual(r2.cards.map((c) => [c.entryId, c.isNew]), [["f", true], ["a", true], ["b", true]]);
+});
+
 test("taps", () => {
   let r = chooseRound({ deck, candidates: [cand("a"), cand("b")], earlier: [], now, random: () => 0 })!;
   assert.equal(firstOpenCard(r), 0);
@@ -174,6 +206,18 @@ test("cardCandidates: this stop's words with a card, one per entry, with the sen
   assert.deepEqual(ids(cardCandidates({ ...opts, canShow: (e) => e.id !== "eule" })), ["zittert"]);
   // A review word that isn't one of the hard words gets the first sentence it is in.
   assert.equal(cardCandidates({ ...opts, ordered: ["Eule"], hardWords: [] })[0].sentence, "Die kleine Eule zittert.");
+});
+
+test("cardCandidates: a speech tag after a quote stays with the sentence before it", () => {
+  const tagDeck: CardDeck = { journeyId: "t", version: "1", entries: [italian("eichhörnchen"), italian("ruft")] };
+  const text = "„Komm mit!“, ruft das Eichhörnchen. Dann gehen sie.";
+  const hardWords = [hard("Eichhörnchen.", 4), hard("ruft", 2)];
+  const opts = { deck: tagDeck, language: "de" as const, stop: 1, text, ordered: practiceOrder(null, hardWords), hardWords, names: [] };
+  assert.deepEqual(
+    cardCandidates(opts).map((c) => c.sentence),
+    ["„Komm mit!“, ruft das Eichhörnchen.", "„Komm mit!“, ruft das Eichhörnchen."],
+  );
+  assert.equal(cardCandidates({ ...opts, ordered: ["ruft"], hardWords: [] })[0].sentence, "„Komm mit!“, ruft das Eichhörnchen.");
 });
 
 test("describeRound: each card's word, new or earlier, picture or Italian, and how it went", () => {

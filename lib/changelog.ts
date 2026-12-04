@@ -10,6 +10,16 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T22:24:26Z",
+    title: "Word cards: fixes after the final check",
+    details: [
+      "A word she already had a card for that is hard for her again now keeps coming back at later stops, like a word she missed. Before, if it didn't fit in that stop's 3 cards, or the cards were skipped, it could be forgotten. A word waiting from an earlier stop that is hard again now also gets its card sooner.",
+      "The sentence under a card is now always a whole sentence. Before, a word like \"ruft\" or \"Eichhörnchen\" in „Ich kenne den Weg!“, ruft das Eichhörnchen. showed only \", ruft das Eichhörnchen.\".",
+      "In the results, a stop left during its word cards no longer says \"The questions haven't been asked yet\". It now says the word cards aren't finished yet and continue when she opens the stop again.",
+      "Two cards gave the answer away: on \"der Rücken\" and \"leuchtet\" the right picture was the only one with a story character. Their other pictures now show the friends too (Flocke walking and the owl looking closely; the squirrel waving and the owl among the flowers).",
+    ],
+  },
+  {
     time: "2026-12-04T22:03:08Z",
     title: "Word cards, step 12: all the pictures are drawn",
     details: [

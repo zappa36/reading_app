@@ -50,13 +50,19 @@ export function cardCandidates(opts: {
 }): Candidate[] {
   const { deck, language, stop, text } = opts;
   const names = new Set(opts.names.map(normalizeWord));
-  const sentences = splitSentences(text);
+  // The story's sentences, with a speech tag split off after a quote („Komm mit!“, ruft sie.) joined to the one before it.
   const ranges = sentenceRanges(text);
+  const sentences: { text: string; start: number; end: number }[] = [];
+  splitSentences(text).forEach((s, i) => {
+    const prev = sentences.at(-1);
+    if (prev && /^[,;:]/.test(s)) Object.assign(prev, { text: prev.text + s, end: ranges[i].end });
+    else sentences.push({ text: s, ...ranges[i] });
+  });
   const sentenceOf = (form: string): string => {
     const h = opts.hardWords.find((w) => normalizeWord(w.word) === form);
-    const i = h ? ranges.findIndex((r) => h.index >= r.start && h.index < r.end) : -1;
-    if (i >= 0) return sentences[i];
-    return sentences.find((s) => s.split(/\s+/).some((w) => normalizeWord(w) === form)) ?? "";
+    const found = h && sentences.find((r) => h.index >= r.start && h.index < r.end);
+    if (found) return found.text;
+    return sentences.find((s) => s.text.split(/\s+/).some((w) => normalizeWord(w) === form))?.text ?? "";
   };
   const out: Candidate[] = [];
   for (const word of opts.ordered) {
@@ -75,18 +81,27 @@ export function rightFirstTry(card: CardShown): boolean {
 
 const candidateOf = (c: Candidate): Candidate => ({ entryId: c.entryId, word: c.word, sentence: c.sentence, stop: c.stop });
 
-/** Earlier words due to come back, most urgent first (missed oldest first, then waiting, then right once). */
+/**
+ * Earlier words due to come back, most urgent first (missed oldest first, then waiting, then right once).
+ * A word that already had an answer and came up again from a later stop without one (hard again, but it
+ * didn't fit or its card was skipped) counts as missed.
+ */
 export function dueWords(earlier: CardRound[]): Candidate[] {
   type Seen = {
     latest: Candidate; // where it last came up
-    answers: { right: boolean; at: number }[]; // answered showings, in order (at = index of the round)
+    answers: { right: boolean; at: number; stop: number }[]; // answered showings, in order (at = index of the round)
+    hardAgainAt: number | null; // the round where it was hard again after its last answer, without being answered
     firstSeen: number;
   };
   const seen = new Map<string, Seen>();
   const note = (c: Candidate, at: number, answer?: boolean) => {
-    const s = seen.get(c.entryId) ?? { latest: candidateOf(c), answers: [], firstSeen: at };
+    const s = seen.get(c.entryId) ?? { latest: candidateOf(c), answers: [], hardAgainAt: null, firstSeen: at };
     s.latest = candidateOf(c);
-    if (answer !== undefined) s.answers.push({ right: answer, at });
+    const last = s.answers.at(-1);
+    if (answer !== undefined) {
+      s.answers.push({ right: answer, at, stop: c.stop });
+      s.hardAgainAt = null;
+    } else if (last && c.stop > last.stop && s.hardAgainAt === null) s.hardAgainAt = at;
     seen.set(c.entryId, s);
   };
   earlier.forEach((round, at) => {
@@ -101,6 +116,7 @@ export function dueWords(earlier: CardRound[]): Candidate[] {
     const last = s.answers.at(-1);
     if (!last) waiting.push([s, s.firstSeen]);
     else if (!last.right) missed.push([s, last.at]);
+    else if (s.hardAgainAt !== null) missed.push([s, s.hardAgainAt]);
     else if (s.answers.length === 1) rightOnce.push([s, last.at]);
   }
   const oldestFirst = (list: [Seen, number][]) => list.sort((a, b) => a[1] - b[1]).map(([s]) => s.latest);
@@ -130,20 +146,32 @@ export function chooseRound(opts: {
   const answeredBefore = new Set(earlier.flatMap((r) => r.cards.filter((c) => c.answeredAt !== null).map((c) => c.entryId)));
   const hardAgain = inDeck.filter((c) => answeredBefore.has(c.entryId));
   const fresh = inDeck.filter((c) => !answeredBefore.has(c.entryId));
-  const thisStop = new Set(inDeck.map((c) => c.entryId));
-  const due = [...hardAgain, ...dueWords(earlier).filter((c) => !thisStop.has(c.entryId) && entryById(deck, c.entryId))];
-
-  const newCount = Math.min(fresh.length, due.length > 0 ? NEW_WHEN_EARLIER_DUE : CARDS_PER_ROUND);
-  const earlierCount = Math.min(due.length, CARDS_PER_ROUND - newCount);
-  const picked = [...fresh.slice(0, newCount).map((c) => [c, true] as const), ...due.slice(0, earlierCount).map((c) => [c, false] as const)];
+  const hardAgainIds = new Set(hardAgain.map((c) => c.entryId));
+  const freshById = new Map(fresh.map((c) => [c.entryId, c]));
+  // A word waiting from an earlier stop that is hard again here keeps its place among the earlier words,
+  // with this stop's sentence, unless it is picked as a new word.
+  const due = [
+    ...hardAgain,
+    ...dueWords(earlier)
+      .filter((c) => !hardAgainIds.has(c.entryId) && entryById(deck, c.entryId))
+      .map((c) => freshById.get(c.entryId) ?? c),
+  ];
+  const ids = (cs: Candidate[]) => new Set(cs.map((c) => c.entryId));
+  const firstNew = ids(fresh.slice(0, NEW_WHEN_EARLIER_DUE));
+  const earlierDue = due.some((c) => !firstNew.has(c.entryId));
+  const newWords = fresh.slice(0, earlierDue ? NEW_WHEN_EARLIER_DUE : CARDS_PER_ROUND);
+  const newIds = ids(newWords);
+  const earlierWords = due.filter((c) => !newIds.has(c.entryId)).slice(0, CARDS_PER_ROUND - newWords.length);
+  const picked = [...newWords.map((c) => [c, true] as const), ...earlierWords.map((c) => [c, false] as const)];
   if (picked.length === 0) return null;
 
   const cards = picked.map(([c, isNew]): CardShown => {
     const entry = entryById(deck, c.entryId)!;
     return { ...candidateOf(c), isNew, right: rightChoice(entry), choices: shuffled(choicesOf(entry), random), wrongTaps: [], answeredAt: null };
   });
-  // Words that didn't fit wait for a later stop (earlier words that didn't fit are still due anyway).
-  const waiting = [...fresh.slice(newCount), ...hardAgain.slice(earlierCount)].map(candidateOf);
+  // This stop's words that didn't fit wait for a later stop (earlier words that didn't fit are still due anyway).
+  const pickedIds = ids(picked.map(([c]) => c));
+  const waiting = [...fresh, ...hardAgain].filter((c) => !pickedIds.has(c.entryId)).map(candidateOf);
   return { chosenAt: opts.now.toISOString(), cards, waiting };
 }
 

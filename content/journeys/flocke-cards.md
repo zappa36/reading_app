@@ -58,7 +58,7 @@ a card, ask for the change in both places.
 - **bringt** · brings · porta — Italian: porta, dorme, canta
 - **nach Hause** · home · a casa — picture: a cosy little house with a warm, lit window; others: the dark opening of a cave, a rope bridge over a river
 - **nimmt** · takes · prende — Italian: prende, dorme, ride
-- **der Rücken** · the back · la schiena — picture: the little owl sitting on Flocke's back; others: a cosy little house with a warm, lit window, an empty nest
+- **der Rücken** · the back · la schiena — picture: the little owl sitting on Flocke's back; others: Flocke walking, step by step, the little owl looking closely with big round eyes
 - **die beiden** · — · tutti e due — Italian: tutti e due, nessuno, sempre
 - **das Ende** · — · la fine — Italian: la fine, la casa, il gatto
 - **die Wiese** · the meadow · il prato — picture: a green meadow (grass, no flowers); others: the dark opening of a cave, a waterfall falling from high rocks
@@ -176,7 +176,7 @@ a card, ask for the change in both places.
 - **mehr** · more · più — Italian: più, sotto, ieri
 - **stolpert** · trips · inciampa — picture: Flocke tripping over a stone; others: the little owl asleep in its nest at night, the squirrel jumping down from a branch
 - **—** · ouch · ahi — Italian: ahi, evviva, ciao
-- **leuchtet** · shines · brilla — picture: a glow-worm glowing brightly in the dark; others: water splashing up in big drops, a swing swinging back and forth
+- **leuchtet** · shines · brilla — picture: a glow-worm glowing brightly in the dark; others: the squirrel waving hello, the little owl sitting among the flowers
 - **etwas** · something · qualcosa — Italian: qualcosa, nessuno, sempre
 - **erst** · first · prima — Italian: prima, sotto, molto
 - **—** · just · solo — Italian: solo, mai, sopra

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { toCsv } from "@/lib/compare";
 import { journeyById } from "@/lib/journeys";
 import { JOURNEY_CSV_HEADER, journeyCsvRows } from "@/lib/journey-csv";
-import { stopStory, type JourneyRun } from "@/lib/journey-progress";
+import { stopNote, stopPhase, stopStory, type JourneyRun } from "@/lib/journey-progress";
 import { analyseReading, fmt, understandingOf, UNDERSTOOD_SHORT } from "@/lib/reading-results";
 import { SETTINGS } from "@/lib/sentences";
 import { summariseVoice, type VoiceSummary } from "@/lib/voice-questions";
@@ -120,7 +120,7 @@ export function JourneyResults({ runs, onChange }: { runs: JourneyRun[]; onChang
                           <td>
                             {stop.questionsSkipped
                               ? "skipped"
-                              : (understood(u.voice) ?? (stop.finishedAt ? "–" : "not asked yet"))}
+                              : (understood(u.voice) ?? (stopPhase(run, i) === "questions" ? "not asked yet" : "–"))}
                           </td>
                           <td>{r.hardWords?.length ?? "–"}</td>
                         </tr>
@@ -192,11 +192,8 @@ function StopResults({
   const stop = run.stops[index];
   const reading = stop.reading!;
   const journey = journeyById(run.journeyId, run.version);
-  const note = stop.questionsSkipped ? (
-    <p className="muted">The questions were skipped at this stop.</p>
-  ) : !stop.finishedAt ? (
-    <p className="muted">The questions haven&apos;t been asked yet: they come when the child opens this stop on the map again.</p>
-  ) : undefined;
+  const noteText = stopNote(run, index);
+  const note = noteText ? <p className="muted">{noteText}</p> : undefined;
   return (
     <section className="feedback" lang="en" aria-label={`Results of stop ${index + 1}`}>
       <div className="feedback-head row">

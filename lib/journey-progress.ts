@@ -65,6 +65,21 @@ export function stopPhase(run: JourneyRun, index: number): "reading" | "question
  * What a stop's reading is checked against: the stop's passage, the story's names and its questions.
  * For a journey version that no longer exists, the text the child read (from the reading itself).
  */
+/** The grown-ups' note above a stop's results: what hasn't happened yet, or that the questions were skipped. */
+export function stopNote(run: JourneyRun, index: number): string | null {
+  const skipped = run.stops[index].questionsSkipped ? "The questions were skipped at this stop." : null;
+  switch (stopPhase(run, index)) {
+    case "questions":
+      return "The questions haven't been asked yet: they come when the child opens this stop on the map again.";
+    case "cards":
+      return [skipped, "The word cards aren't finished yet: they continue when the child opens this stop on the map again."]
+        .filter(Boolean)
+        .join(" ");
+    default:
+      return skipped;
+  }
+}
+
 export function stopStory(run: JourneyRun, index: number): StoryInfo {
   const j = journeyById(run.journeyId, run.version);
   return j

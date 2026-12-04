@@ -121,6 +121,18 @@ test("each card has three different choices that exist", () => {
   }
 });
 
+test("no card's right picture is the only one with a story character, unless the word is that character", () => {
+  const character = (id: string) => isPictureId(id) && /owl|Flocke|squirrel|glow-worm/i.test(PICTURES[id]);
+  const namesACharacter = new Set(["eichhoernchen", "eule"]); // the word is the squirrel, the owl
+  const lone: string[] = [];
+  for (const e of FLOCKE_CARDS.entries) {
+    if (e.kind !== "picture" || namesACharacter.has(e.id)) continue;
+    const [right, ...others] = choicesOf(e);
+    if (character(right) && !others.some(character)) lone.push(e.id);
+  }
+  assert.deepEqual(lone, []);
+});
+
 test("word forms, punctuation and homographs find their card", () => {
   assert.equal(entryAt(FLOCKE_CARDS, "de", 0, "Äste")?.id, "ast");
   assert.equal(entryAt(FLOCKE_CARDS, "de", 6, "Ästen")?.id, "ast");

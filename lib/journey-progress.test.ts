@@ -8,6 +8,7 @@ import {
   newJourneyRun,
   nextStep,
   savedJourneys,
+  stopNote,
   stopPhase,
   withCards,
   withFinal,
@@ -129,6 +130,19 @@ test("phases with the cards: reading, questions, cards, done", () => {
   const skipped = withQuestionsDone(withReading(newJourneyRun(FLOCKE, "", "de", "r", now), 0, attempt), 0, null);
   assert.equal(skipped.stops[0].questionsSkipped, true);
   assert.equal(stopPhase(skipped, 0), "cards");
+});
+
+test("the grown-ups' note on a stop: questions not asked yet, cards not finished, questions skipped", () => {
+  const read = withReading(newJourneyRun(FLOCKE, "", "de", "r", now), 0, attempt);
+  assert.match(stopNote(read, 0)!, /questions haven't been asked yet/);
+  // Left during the cards: the questions were asked, the cards wait.
+  const atCards = withCards(withQuestionsDone(read, 0, voice), 0, cardRound);
+  assert.match(stopNote(atCards, 0)!, /word cards aren't finished yet/);
+  assert.doesNotMatch(stopNote(atCards, 0)!, /questions/);
+  assert.equal(stopNote(withStopFinished(atCards, 0, now), 0), null);
+  const skipped = withQuestionsDone(read, 0, null);
+  assert.match(stopNote(skipped, 0)!, /^The questions were skipped at this stop\. The word cards aren't finished yet/);
+  assert.equal(stopNote(withStopFinished(skipped, 0, now), 0), "The questions were skipped at this stop.");
 });
 
 test("re-recording a stop clears its answers and its round", () => {
