@@ -6,6 +6,7 @@
 // buddy asks about the whole story, then a celebration. Progress is saved per
 // reader and language in this browser (lib/journey-runs.ts).
 
+import Link from "next/link";
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { analyse, type Attempt } from "@/lib/compare";
 import { FLOCKE, journeyById, stopText } from "@/lib/journeys";
@@ -411,6 +412,10 @@ export default function JourneyPage() {
             After the last stop, the buddy asks {journey.finalQuestions.length} questions about the whole story at the
             big tree, and the journey is done. If the buddy can&apos;t run, &ldquo;Skip the questions&rdquo; on the
             questions screen goes on without them. Audio is never saved.
+          </p>
+          <p className="muted small">
+            After the questions, up to 3 word cards help her remember what her hard words mean: <Link href="/word-cards">see
+            all word cards</Link>.
           </p>
           {language === "en" && (
             <p className="muted small">

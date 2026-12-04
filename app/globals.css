@@ -1852,3 +1852,52 @@ main.journey .story-map {
     font-size: 1.25rem;
   }
 }
+
+/* ---------- Word cards: the grown-ups' page with every card ---------- */
+.gallery-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+.gallery-card {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.gallery-word {
+  margin: 0 0 8px;
+}
+.gallery-word b {
+  font-family: var(--display);
+  font-size: 1.15rem;
+}
+.gallery-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 140px));
+  gap: 12px;
+}
+.gallery-choices li {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  padding: 8px;
+}
+.gallery-choices li.right {
+  border-color: #1f9d57;
+  background: #e8f6ee;
+}
+.gallery-choices .card-picture {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.gallery-italian {
+  font-family: var(--display);
+  font-size: 1.1rem;
+}

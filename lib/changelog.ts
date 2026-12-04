@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:11:39Z",
+    title: "Word cards, step 6: a page with every word card",
+    details: [
+      "New grown-ups' page \"Word cards\": every card of the journey, stop by stop, with its word in German, English and Italian and its three pictures (the right one marked) or its three Italian words. It's linked from \"For grown-ups\" under the map (\"see all word cards\").",
+      "The nine sample pictures you approved are in (the mountain, the squirrel, the shivering owl and their other pictures). The other pictures still show a grey box saying what they will show; they are drawn in the coming steps, and a card only comes up for her once its three pictures are drawn.",
+    ],
+  },
+  {
     time: "2026-12-04T10:07:59Z",
     title: "Word cards, step 5: the word sounds",
     details: [
