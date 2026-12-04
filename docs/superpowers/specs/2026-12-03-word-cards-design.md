@@ -1,6 +1,6 @@
 # Word cards after the buddy — design
 
-Date: 2026-12-03 · Status: draft, waiting for the owner's approval
+Date: 2026-12-03 · Status: approved by the owner on 2026-12-04
 
 Calls marked *(Claude's call)* were proposed by Claude and not explicitly decided by the owner; everything
 else was decided with the owner in the conversation of 2026-12-03.
