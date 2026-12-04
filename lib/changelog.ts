@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:04:53Z",
+    title: "Word cards, step 4: the cards are saved with the journey",
+    details: [
+      "Groundwork: each stop of a saved journey can now keep its word cards, and a stop counts as finished after its cards rather than after the buddy. Recording a stop again clears its answers and its cards.",
+      "Journeys saved before this change keep working: their finished stops simply have no cards.",
+      "Nothing visible changes in the app yet.",
+    ],
+  },
+  {
     time: "2026-12-04T10:03:14Z",
     title: "Word cards, step 3: choosing the cards for a stop",
     details: [

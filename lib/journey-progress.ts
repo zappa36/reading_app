@@ -5,11 +5,13 @@ import { journeyById, stopText, type Journey } from "./journeys.ts";
 import type { StoryInfo } from "./reading-results.ts";
 import type { Language } from "./sentences.ts";
 import type { VoiceResult } from "./voice-questions.ts";
+import type { CardRound } from "./word-card-round.ts";
 
 export type StopRun = {
   reading: Attempt | null;
   voice?: VoiceResult;
   questionsSkipped?: boolean;
+  cards?: CardRound; // the word cards after the questions (none for stops finished before the cards existed)
   finishedAt: string | null;
 };
 
@@ -51,10 +53,12 @@ export function nextStep(run: JourneyRun): NextStep {
   return run.finishedAt === null ? { kind: "final" } : { kind: "finished" };
 }
 
-export function stopPhase(run: JourneyRun, index: number): "reading" | "questions" | "done" {
+/** "cards": the questions are answered or skipped, and the stop isn't finished yet. */
+export function stopPhase(run: JourneyRun, index: number): "reading" | "questions" | "cards" | "done" {
   const s = run.stops[index];
   if (s.finishedAt !== null) return "done";
-  return s.reading ? "questions" : "reading";
+  if (!s.reading) return "reading";
+  return s.voice || s.questionsSkipped ? "cards" : "questions";
 }
 
 /**
@@ -76,12 +80,31 @@ export function withReading(run: JourneyRun, index: number, reading: Attempt): J
   return withStop(run, index, { reading, finishedAt: null });
 }
 
+/** The buddy's answers, or null when a grown-up skipped the questions. The stop goes on to its cards. */
+export function withQuestionsDone(run: JourneyRun, index: number, voice: VoiceResult | null): JourneyRun {
+  const stop: StopRun = { reading: run.stops[index].reading, finishedAt: null };
+  if (voice) stop.voice = voice;
+  else stop.questionsSkipped = true;
+  return withStop(run, index, stop);
+}
+
+/** The stop's round of word cards (chosen once, then updated with each tap). */
+export function withCards(run: JourneyRun, index: number, round: CardRound): JourneyRun {
+  return withStop(run, index, { ...run.stops[index], cards: round });
+}
+
+export function withStopFinished(run: JourneyRun, index: number, now: Date): JourneyRun {
+  return withStop(run, index, { ...run.stops[index], finishedAt: now.toISOString() });
+}
+
+/** The questions done (or skipped, with null) and the stop finished, with no cards. */
 export function withStopDone(run: JourneyRun, index: number, voice: VoiceResult | null, now: Date): JourneyRun {
-  const stop = run.stops[index];
-  const done: StopRun = { reading: stop.reading, finishedAt: now.toISOString() };
-  if (voice) done.voice = voice;
-  else done.questionsSkipped = true;
-  return withStop(run, index, done);
+  return withStopFinished(withQuestionsDone(run, index, voice), index, now);
+}
+
+/** The rounds of word cards of the stops before this one, in order. */
+export function earlierRounds(run: JourneyRun, index: number): CardRound[] {
+  return run.stops.slice(0, index).flatMap((s) => (s.cards ? [s.cards] : []));
 }
 
 /** Finishes the journey: the final buddy's answers, or null when a grown-up skipped the final questions. */
