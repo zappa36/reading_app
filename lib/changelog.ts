@@ -10,6 +10,15 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-04T10:07:59Z",
+    title: "Word cards, step 5: the word sounds",
+    details: [
+      "Every word card now has its sound, in German and (for the English version) in English: 365 short recordings in the voice buddy's voice, a little slower than the buddy speaks. They were made once with ElevenLabs (about 2,500 characters of text to speech) and are kept with the app, so nothing is sent to ElevenLabs while she plays and the words play straight away.",
+      "To check them, 20 of the sounds were played back through ElevenLabs' speech to text, and every one came back as the right word (for example \"Die Glühwürmchen\", \"Hält sich fest\", \"Der Wind\").",
+      "Nothing visible changes in the app yet.",
+    ],
+  },
+  {
     time: "2026-12-04T10:04:53Z",
     title: "Word cards, step 4: the cards are saved with the journey",
     details: [

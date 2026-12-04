@@ -152,6 +152,22 @@ weren't answered right, sentences to read again together, words to explain, read
 - The key needs the **ElevenLabs Agents** permission as well as speech to text. The agent's ID
   is in the code; set `ELEVENLABS_AGENT_ID` to use another one.
 
+## Word card sounds
+
+After she finds the right picture on a word card, the word is spoken. The sounds are ready-made
+mp3 files in `public/word-sounds/de/` and `public/word-sounds/en/` (one per card and language, named
+after the card in `lib/word-cards.ts`), made once with ElevenLabs text to speech in the voice buddy's
+voice, a little slower. Nothing is sent to ElevenLabs while she plays.
+
+When cards are added or their words change, make the missing sounds (the key needs the **Text to
+Speech** permission):
+
+`ELEVENLABS_API_KEY=... NODE_USE_ENV_PROXY=1 node scripts/make-word-sounds.mjs`
+
+Files that exist are kept; add `--force` to make them all again, or `--force berg sturm` for just
+those cards. `NODE_USE_ENV_PROXY=1` is only needed behind a proxy. `npm test` checks that every card
+has its sound.
+
 ## Testing with different children
 
 Both pages have a **Reader** box: type the child's first name or a nickname before they read.
