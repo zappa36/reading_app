@@ -10,6 +10,19 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-05T17:33:01Z",
+    title: "Steadier reading checks, and the map opens a little faster",
+    details: [
+      "If the internet drops for a moment while a reading is being sent to be checked, or ElevenLabs is busy, the app now sends the same recording again by itself, up to 2 more times. Before, the check failed straight away and she had to read the passage again.",
+      "A check that gets no answer now stops after one minute with the message \"The check took too long\", and the buttons work again (\"Record the reading again\" is there). Before, the screen could stay on \"Checking the reading…\" for several minutes.",
+      "Recordings are now less than half the size: a one-minute reading is about 270 KB instead of about 600 KB, so it is sent faster on a slow connection. The same real reading, checked both ways, gave exactly the same 109 words.",
+      "If the app is open in two tabs or windows of the same browser, saving in one tab no longer erases what the other tab saved, such as a finished stop. Each tab now shows the other tab's progress without reloading.",
+      "The story map opens a little faster: the word cards and their pictures now load just after the map appears, instead of before it. The first download is about a tenth smaller.",
+      "Export CSV now keeps the file ready for a minute after the tap. Safari on an iPad or iPhone asks before it downloads, and the file could be gone by the time it asked.",
+      "Two rare cases on the app's server now give a clear error instead of crashing: a request from a page with no proper address, and an answer from ElevenLabs that can't be read.",
+    ],
+  },
+  {
     time: "2026-12-05T16:17:24Z",
     title: "Results: the right stop for a word that came back",
     details: [
