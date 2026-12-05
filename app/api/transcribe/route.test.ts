@@ -85,6 +85,7 @@ test("sends no key terms when none are given", async () => {
 test("rejects calls from other websites or without an origin", async () => {
   assert.equal((await POST(upload({ origin: "https://evil.example" }))).status, 403);
   assert.equal((await POST(upload({ origin: null }))).status, 403);
+  assert.equal((await POST(upload({ origin: "null" }))).status, 403); // e.g. a page inside a sandboxed frame
   assert.equal(captured, null);
 });
 
@@ -131,4 +132,11 @@ test("ElevenLabs busy or out of reach: 503, so the page tries again", async () =
     throw new TypeError("fetch failed");
   }) as typeof fetch;
   assert.equal((await POST(upload())).status, 503);
+});
+
+test("ElevenLabs answers with something that isn't a transcript: a clear error, not a crash", async () => {
+  upstreamResponse = () => new Response("<html>Bad gateway</html>", { status: 200 });
+  const res = await POST(upload());
+  assert.equal(res.status, 502);
+  assert.match((await res.json()).error, /ElevenLabs/);
 });

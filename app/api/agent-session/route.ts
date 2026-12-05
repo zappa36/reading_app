@@ -4,7 +4,7 @@
 
 const DEFAULT_AGENT_ID = "agent_3801m8ep0vmnf13ry09tgevgkf8p"; // "Reading-app", set up by scripts/setup-agent.mjs
 
-import { timedOut } from "../../../lib/route-helpers.ts";
+import { errorDetail, fromThisSite, jsonOrNull, timedOut } from "../../../lib/route-helpers.ts";
 
 const TIMEOUT_MS = 10_000; // a token comes back in well under a second
 
@@ -14,10 +14,7 @@ function fail(status: number, error: string) {
 
 export async function POST(request: Request) {
   // Only accept calls from this app's own page, not from other websites.
-  const origin = request.headers.get("origin");
-  if (!origin || new URL(origin).host !== request.headers.get("host")) {
-    return fail(403, "Forbidden");
-  }
+  if (!fromThisSite(request)) return fail(403, "Forbidden");
 
   const apiKey = process.env.ELEVENLABS_API_KEY;
   if (!apiKey) return fail(500, "ELEVENLABS_API_KEY is not set");
@@ -38,11 +35,11 @@ export async function POST(request: Request) {
     return fail(502, "Could not reach ElevenLabs");
   }
   if (!res.ok) {
-    const detail = (await res.text()).slice(0, 500);
+    const detail = await errorDetail(res);
     console.error(`agent-session: ElevenLabs returned ${res.status}`);
     return fail(502, `ElevenLabs error ${res.status}: ${detail}`);
   }
-  const data = (await res.json()) as { signed_url?: string };
-  if (!data.signed_url) return fail(502, "ElevenLabs sent no signed URL");
+  const data = await jsonOrNull<{ signed_url?: string }>(res);
+  if (!data?.signed_url) return fail(502, "ElevenLabs sent no signed URL");
   return Response.json({ signedUrl: data.signed_url });
 }

@@ -40,6 +40,7 @@ test("returns a single-use live recognition token, keeping the key on the server
 test("rejects calls from other websites", async () => {
   assert.equal((await call("https://evil.example")).status, 403);
   assert.equal((await call(null)).status, 403);
+  assert.equal((await call("null")).status, 403); // e.g. a page inside a sandboxed frame
   assert.equal(requested, null);
 });
 
@@ -54,7 +55,7 @@ test("explains a missing key and passes on ElevenLabs errors", async () => {
 });
 
 test("gives ElevenLabs a time limit and says so when it runs out", async () => {
-  let signal: AbortSignal | null | undefined = null;
+  let signal = null as AbortSignal | null | undefined; // set inside the fake fetch below
   globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
     signal = init?.signal;
     throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
@@ -62,4 +63,11 @@ test("gives ElevenLabs a time limit and says so when it runs out", async () => {
   const res = await call();
   assert.ok(signal instanceof AbortSignal);
   assert.equal(res.status, 504);
+});
+
+test("ElevenLabs answers with something that isn't JSON: a clear error, not a crash", async () => {
+  upstream = () => new Response("<html>Bad gateway</html>", { status: 200 });
+  const res = await call();
+  assert.equal(res.status, 502);
+  assert.match((await res.json()).error, /ElevenLabs/);
 });

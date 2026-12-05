@@ -70,7 +70,9 @@ export async function startRecording(
   const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(
     (t) => MediaRecorder.isTypeSupported(t),
   );
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+  // 48 kbps is plenty for speech: Scribe heard the same words as at Chrome's usual ~76 kbps (checked Dec 2026),
+  // and the upload is less than half the size on a slow connection (about 1 MB for the longest reading).
+  const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 48_000 });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data);

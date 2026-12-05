@@ -6,7 +6,8 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { LANGUAGES, SETTINGS } from "@/lib/sentences";
-import { toCsv, type Attempt } from "@/lib/compare";
+import type { Attempt } from "@/lib/compare";
+import { downloadCsv } from "@/lib/download-csv";
 import {
   analyseReading,
   fmt,
@@ -45,13 +46,7 @@ export function EarlierSpeechTests() {
       attempts.indexOf(a) + 1, new Date(a.createdAt).toLocaleString(), a.reader ?? "", a.language,
       ...readingCsvCells(a, a.voice, storyOf(a), SETTINGS, true),
     ]);
-    // The BOM makes Excel read umlauts correctly.
-    const blob = new Blob(["﻿" + toCsv([header, ...rows])], { type: "text/csv;charset=utf-8" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `speech-test-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    downloadCsv(`speech-test-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
   }
 
   return (

@@ -17,7 +17,8 @@ import {
 } from "@/lib/benchmarks";
 import { deleteRun, getRuns, getServerRuns, saveRun, subscribeRuns } from "@/lib/benchmark-runs";
 import { getAttempts, getServerAttempts, subscribe as subscribeAttempts } from "@/lib/attempts";
-import { describeHardWord, toCsv, type HardWord } from "@/lib/compare";
+import { describeHardWord, type HardWord } from "@/lib/compare";
+import { downloadCsv } from "@/lib/download-csv";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import {
   describeVoiceAnswers,
@@ -260,12 +261,7 @@ export default function ReadingCheckPage() {
           .join(" | ") ?? "",
       ];
     });
-    const blob = new Blob(["﻿" + toCsv([header, ...rows])], { type: "text/csv;charset=utf-8" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `reading-check-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    downloadCsv(`reading-check-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
   }
 
   // ---------- Child-facing views: reading and questions ----------

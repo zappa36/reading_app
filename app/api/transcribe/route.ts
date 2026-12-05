@@ -2,11 +2,11 @@
 // returns the transcript. The audio is only held in memory for this request:
 // it is never written to disk or logged.
 
-import { timedOut } from "../../../lib/route-helpers.ts";
+import { errorDetail, fromThisSite, jsonOrNull, timedOut } from "../../../lib/route-helpers.ts";
 
 const ELEVENLABS_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 const MODEL_ID = "scribe_v3"; // current batch model (docs checked Nov 2026)
-const MAX_BYTES = 4 * 1024 * 1024; // under Vercel's 4.5 MB upload limit; 2 min of audio is ~0.5 MB
+const MAX_BYTES = 4 * 1024 * 1024; // under Vercel's 4.5 MB upload limit; the longest reading (4 min) is about 1 MB
 const MAX_KEYTERMS = 100;
 const TIMEOUT_MS = 45_000; // a check takes about 2 s; the page itself gives up after 60 s
 const LANGUAGE_CODES = new Set(["de", "en"]); // keep in step with lib/sentences.ts
@@ -24,10 +24,7 @@ function fail(status: number, error: string) {
 
 export async function POST(request: Request) {
   // Only accept calls from this app's own page, not from other websites.
-  const origin = request.headers.get("origin");
-  if (!origin || new URL(origin).host !== request.headers.get("host")) {
-    return fail(403, "Forbidden");
-  }
+  if (!fromThisSite(request)) return fail(403, "Forbidden");
 
   const apiKey = process.env.ELEVENLABS_API_KEY;
   if (!apiKey) return fail(500, "ELEVENLABS_API_KEY is not set in .env.local");
@@ -83,17 +80,21 @@ export async function POST(request: Request) {
 
   if (!res.ok) {
     // ElevenLabs' error message helps with setup problems (bad key, bad field).
-    const detail = (await res.text()).slice(0, 500);
+    const detail = await errorDetail(res);
     console.error(`transcribe: ElevenLabs returned ${res.status}`);
     // Busy, or a hiccup on their side: 503, so the page tries again. A bad key or field won't fix itself.
     const status = res.status === 429 || res.status >= 500 ? 503 : 502;
     return fail(status, `ElevenLabs error ${res.status}: ${detail}`);
   }
 
-  const data = (await res.json()) as { text?: string; words?: ElevenLabsWord[] };
+  const data = await jsonOrNull<{ text?: string; words?: ElevenLabsWord[] }>(res);
+  if (!data) {
+    console.error("transcribe: ElevenLabs sent an answer that isn't JSON");
+    return fail(502, "ElevenLabs sent an answer that isn't a transcript");
+  }
   return Response.json({
-    text: data.text ?? "",
-    words: (data.words ?? [])
+    text: typeof data.text === "string" ? data.text : "",
+    words: (Array.isArray(data.words) ? data.words : [])
       .filter((w) => w.type === "word")
       .map((w) => ({ text: w.text, start: w.start ?? null, end: w.end ?? null })),
   });

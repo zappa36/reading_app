@@ -5,7 +5,7 @@
 // the CSV export.
 
 import { useState } from "react";
-import { toCsv } from "@/lib/compare";
+import { downloadCsv } from "@/lib/download-csv";
 import { journeyById } from "@/lib/journeys";
 import { JOURNEY_CSV_HEADER, journeyCsvRows } from "@/lib/journey-csv";
 import { earlierRounds, stopNote, stopPhase, stopStory, type JourneyRun } from "@/lib/journey-progress";
@@ -46,13 +46,7 @@ export function JourneyResults({ runs, onChange }: { runs: JourneyRun[]; onChang
 
   function exportCsv() {
     const rows = journeyCsvRows(shown, SETTINGS);
-    // The BOM makes Excel read umlauts correctly.
-    const blob = new Blob(["﻿" + toCsv([JOURNEY_CSV_HEADER, ...rows])], { type: "text/csv;charset=utf-8" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `story-map-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    downloadCsv(`story-map-${new Date().toISOString().slice(0, 10)}.csv`, [JOURNEY_CSV_HEADER, ...rows]);
   }
 
   const isOpen = (run: JourneyRun, entry: number | "final") => selected?.runId === run.id && selected.entry === entry;
