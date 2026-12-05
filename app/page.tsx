@@ -6,8 +6,9 @@
 // buddy asks about the whole story, then a celebration. Progress is saved per
 // reader and language in this browser (lib/journey-runs.ts).
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { analyse, type Attempt } from "@/lib/compare";
 import { FLOCKE, journeyById, stopText } from "@/lib/journeys";
 import {
@@ -35,14 +36,16 @@ import type { BenchmarkRun } from "@/lib/benchmarks";
 import { LANGUAGES, SETTINGS, type Language } from "@/lib/sentences";
 import type { VoiceResult } from "@/lib/voice-questions";
 import { VoiceQuestions } from "./voice-questions";
-import { CardRoundScreen } from "./card-round";
-import { canShowEntry } from "./card-pictures";
 import { PageNav, Steps, TopBar } from "./ui";
 import { DoneCard, ReadingCard } from "./child-screens";
 import { PlacePicture, StoryMap } from "./story-map";
 import { EarlierSpeechTests } from "./earlier-attempts";
 import { JourneyResults } from "./journey-results";
 import { useReadingRecorder } from "./use-reading-recorder";
+
+// The word cards and their drawings aren't part of the map's first download: they load in the
+// background once the map is on screen (see the effect in JourneyPage), long before the first card.
+const CardRoundScreen = dynamic(() => import("./card-round").then((m) => m.CardRoundScreen));
 
 // "final" is the final buddy after the last stop, then the celebration.
 type View = "map" | "stop" | "final";
@@ -144,6 +147,11 @@ export default function JourneyPage() {
   // The stop the stars screen is for (the run has already moved on to the next one).
   const [doneIndex, setDoneIndex] = useState(-1);
 
+  useEffect(() => {
+    const timer = setTimeout(() => void import("./card-round"), 1000);
+    return () => clearTimeout(timer);
+  }, []);
+
   const reader = readerInput ?? lastReaderOf(runs, checks, attempts);
   const run = latestRun(runs, reader, language) ?? null;
   // No run yet: the map shows stop 1, and the run starts with the first button.
@@ -205,7 +213,7 @@ export default function JourneyPage() {
     updateRun(run.id, (r) => {
       if (stopPhase(r, index) !== "questions") return r;
       const answered = withQuestionsDone(r, index, voice);
-      const round = chooseStopRound(answered, index, SETTINGS, new Date(), Math.random, canShowEntry);
+      const round = chooseStopRound(answered, index, SETTINGS, new Date(), Math.random);
       return round ? withCards(answered, index, round) : withStopFinished(answered, index, new Date());
     });
     if (getJourneyRuns().find((r) => r.id === run.id)?.stops[index].finishedAt) showStars(index);

@@ -204,7 +204,6 @@ test("cardCandidates: this stop's words with a card, one per entry, with the sen
     { entryId: "eule", word: "Eule", sentence: "Die kleine Eule zittert.", stop: 1 },
     { entryId: "zittert", word: "zittert", sentence: "Die kleine Eule zittert.", stop: 1 },
   ]);
-  assert.deepEqual(ids(cardCandidates({ ...opts, canShow: (e) => e.id !== "eule" })), ["zittert"]);
   // A review word that isn't one of the hard words gets the first sentence it is in.
   assert.equal(cardCandidates({ ...opts, ordered: ["Eule"], hardWords: [] })[0].sentence, "Die kleine Eule zittert.");
 });

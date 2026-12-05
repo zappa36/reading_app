@@ -74,11 +74,6 @@ test("a word missed at stop 1 comes back at stop 2", () => {
   assert.deepEqual(next.waiting.map((c) => c.entryId), ["fluss"]);
 });
 
-test("pictures not drawn yet are left out", () => {
-  const run = readSkipped(newJourneyRun(FLOCKE, "S", "de", "r", now), 0, ["Sturm", "Äste"]);
-  assert.deepEqual(chooseStopRound(run, 0, SETTINGS, now, () => 0, (e) => e.id !== "sturm")!.cards.map((c) => c.entryId), ["ast"]);
-});
-
 test("no hard words: no round", () => {
   const run = readSkipped(newJourneyRun(FLOCKE, "S", "de", "r", now), 0, []);
   assert.equal(chooseStopRound(run, 0, SETTINGS, now, () => 0), null);

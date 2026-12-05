@@ -7,7 +7,7 @@ import { normalizeWord, sentenceRanges, splitSentences, type HardWord } from "./
 import type { Review } from "./review.ts";
 import type { Language } from "./sentences.ts";
 import { isAskableWord } from "./voice-questions.ts";
-import { choicesOf, entryAt, entryById, rightChoice, type CardDeck, type CardEntry } from "./word-cards.ts";
+import { choicesOf, entryAt, entryById, rightChoice, type CardDeck } from "./word-cards.ts";
 
 export const CARDS_PER_ROUND = 3;
 /** New words in a round when an earlier word is due. */
@@ -46,7 +46,6 @@ export function cardCandidates(opts: {
   ordered: string[];
   hardWords: HardWord[];
   names: string[];
-  canShow?: (e: CardEntry) => boolean; // false: leave the word out (its pictures aren't drawn yet)
 }): Candidate[] {
   const { deck, language, stop, text } = opts;
   const names = new Set(opts.names.map(normalizeWord));
@@ -69,7 +68,7 @@ export function cardCandidates(opts: {
     const form = normalizeWord(word);
     if (!form || names.has(form) || !isAskableWord(word)) continue;
     const entry = entryAt(deck, language, stop, word);
-    if (!entry || out.some((c) => c.entryId === entry.id) || (opts.canShow && !opts.canShow(entry))) continue;
+    if (!entry || out.some((c) => c.entryId === entry.id)) continue;
     out.push({ entryId: entry.id, word: bare(word), sentence: sentenceOf(form), stop });
   }
   return out;

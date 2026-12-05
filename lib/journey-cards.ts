@@ -5,7 +5,7 @@ import { earlierRounds, stopStory, type JourneyRun } from "./journey-progress.ts
 import { analyseReading, understandingOf } from "./reading-results.ts";
 import type { Settings } from "./sentences.ts";
 import { cardCandidates, chooseRound, practiceOrder, type CardRound } from "./word-card-round.ts";
-import { deckFor, type CardEntry } from "./word-cards.ts";
+import { deckFor } from "./word-cards.ts";
 
 /** The round for a stop whose questions are done or skipped; null when there is no deck, no reading or nothing to show. */
 export function chooseStopRound(
@@ -14,7 +14,6 @@ export function chooseStopRound(
   settings: Settings,
   now: Date,
   random: () => number,
-  canShow?: (e: CardEntry) => boolean,
 ): CardRound | null {
   const deck = deckFor(run.journeyId, run.version);
   const stop = run.stops[index];
@@ -31,7 +30,6 @@ export function chooseStopRound(
     ordered: practiceOrder(review, hardWords),
     hardWords,
     names: story.names,
-    canShow,
   });
   return chooseRound({ deck, candidates, earlier: earlierRounds(run, index), now, random });
 }
