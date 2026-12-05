@@ -58,3 +58,14 @@ test("explains a missing key and passes on ElevenLabs errors", async () => {
   assert.equal(res.status, 502);
   assert.match((await res.json()).error, /401.*missing_permissions/);
 });
+
+test("gives ElevenLabs a time limit and says so when it runs out", async () => {
+  let signal: AbortSignal | null | undefined = null;
+  globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    signal = init?.signal;
+    throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  }) as typeof fetch;
+  const res = await call();
+  assert.ok(signal instanceof AbortSignal);
+  assert.equal(res.status, 504);
+});

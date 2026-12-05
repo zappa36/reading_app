@@ -107,3 +107,28 @@ test("passes on ElevenLabs' error message", async () => {
   assert.equal(res.status, 502);
   assert.match((await res.json()).error, /401.*invalid_api_key/);
 });
+
+test("gives ElevenLabs a time limit", async () => {
+  await POST(upload());
+  assert.ok(captured?.init.signal instanceof AbortSignal);
+});
+
+test("ElevenLabs too slow: a clear error instead of waiting forever", async () => {
+  globalThis.fetch = (async () => {
+    throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  }) as typeof fetch;
+  const res = await POST(upload());
+  assert.equal(res.status, 504);
+  assert.match((await res.json()).error, /too long/);
+});
+
+test("ElevenLabs busy or out of reach: 503, so the page tries again", async () => {
+  upstreamResponse = () => Response.json({ detail: "busy" }, { status: 429 });
+  assert.equal((await POST(upload())).status, 503);
+  upstreamResponse = () => new Response("oops", { status: 500 });
+  assert.equal((await POST(upload())).status, 503);
+  globalThis.fetch = (async () => {
+    throw new TypeError("fetch failed");
+  }) as typeof fetch;
+  assert.equal((await POST(upload())).status, 503);
+});

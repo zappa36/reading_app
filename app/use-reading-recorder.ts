@@ -61,27 +61,34 @@ export function useReadingRecorder(opts: {
     setPhase("checking");
     setLevel(0);
 
-    const result = await rec.stop();
-    const [scribeHints, scribePlain] = await Promise.all([
-      transcribe(result.audio, keytermsFor(text), lang),
-      transcribe(result.audio, [], lang),
-    ]);
-    const attempt: Attempt = {
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      language: lang,
-      sentenceIndex: 0,
-      sentence: text,
-      note: "",
-      recordingSeconds: result.recordingSeconds,
-      loudnessSpokenSeconds: result.loudnessSpokenSeconds,
-      scribeHints,
-      scribePlain,
-      browser: result.browser,
-    };
-    onRecorded(attempt);
-    if (!scribeHints.ok) setError(`Scribe could not check the reading: ${scribeHints.error}`);
-    setPhase("idle");
+    // Whatever happens, "checking" ends: the grown-ups' buttons are off while it lasts.
+    try {
+      const result = await rec.stop();
+      // transcribe() tries a dropped connection again and gives up after a time limit, so this always ends.
+      const [scribeHints, scribePlain] = await Promise.all([
+        transcribe(result.audio, keytermsFor(text), lang),
+        transcribe(result.audio, [], lang),
+      ]);
+      const attempt: Attempt = {
+        id: crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        language: lang,
+        sentenceIndex: 0,
+        sentence: text,
+        note: "",
+        recordingSeconds: result.recordingSeconds,
+        loudnessSpokenSeconds: result.loudnessSpokenSeconds,
+        scribeHints,
+        scribePlain,
+        browser: result.browser,
+      };
+      onRecorded(attempt);
+      if (!scribeHints.ok) setError(`Scribe could not check the reading: ${scribeHints.error}`);
+    } catch {
+      setError("Something went wrong while finishing the recording. Please read it again.");
+    } finally {
+      setPhase("idle");
+    }
   }
 
   /** `text` is what the max-time timer will check the reading against. */

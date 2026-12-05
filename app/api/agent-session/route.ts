@@ -4,6 +4,10 @@
 
 const DEFAULT_AGENT_ID = "agent_3801m8ep0vmnf13ry09tgevgkf8p"; // "Reading-app", set up by scripts/setup-agent.mjs
 
+import { timedOut } from "../../../lib/route-helpers.ts";
+
+const TIMEOUT_MS = 10_000; // a token comes back in well under a second
+
 function fail(status: number, error: string) {
   return Response.json({ error }, { status });
 }
@@ -23,9 +27,13 @@ export async function POST(request: Request) {
   try {
     res = await fetch(
       `https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`,
-      { headers: { "xi-api-key": apiKey } },
+      { headers: { "xi-api-key": apiKey }, signal: AbortSignal.timeout(TIMEOUT_MS) },
     );
-  } catch {
+  } catch (e) {
+    if (timedOut(e)) {
+      console.error("agent-session: ElevenLabs took too long");
+      return fail(504, "ElevenLabs took too long to answer");
+    }
     console.error("agent-session: could not reach ElevenLabs");
     return fail(502, "Could not reach ElevenLabs");
   }

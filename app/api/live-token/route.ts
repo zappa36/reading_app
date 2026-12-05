@@ -2,6 +2,10 @@
 // live speech recognition, which colours the words as the child reads them. The API key stays on
 // the server. The audio goes to ElevenLabs only for recognition; the app keeps no audio.
 
+import { timedOut } from "../../../lib/route-helpers.ts";
+
+const TIMEOUT_MS = 10_000; // a token comes back in well under a second
+
 function fail(status: number, error: string) {
   return Response.json({ error }, { status });
 }
@@ -21,8 +25,13 @@ export async function POST(request: Request) {
     res = await fetch("https://api.elevenlabs.io/v1/single-use-token/realtime_scribe", {
       method: "POST",
       headers: { "xi-api-key": apiKey },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (e) {
+    if (timedOut(e)) {
+      console.error("live-token: ElevenLabs took too long");
+      return fail(504, "ElevenLabs took too long to answer");
+    }
     console.error("live-token: could not reach ElevenLabs");
     return fail(502, "Could not reach ElevenLabs");
   }

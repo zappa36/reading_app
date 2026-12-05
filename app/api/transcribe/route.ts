@@ -2,10 +2,13 @@
 // returns the transcript. The audio is only held in memory for this request:
 // it is never written to disk or logged.
 
+import { timedOut } from "../../../lib/route-helpers.ts";
+
 const ELEVENLABS_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 const MODEL_ID = "scribe_v3"; // current batch model (docs checked Nov 2026)
 const MAX_BYTES = 4 * 1024 * 1024; // under Vercel's 4.5 MB upload limit; 2 min of audio is ~0.5 MB
 const MAX_KEYTERMS = 100;
+const TIMEOUT_MS = 45_000; // a check takes about 2 s; the page itself gives up after 60 s
 const LANGUAGE_CODES = new Set(["de", "en"]); // keep in step with lib/sentences.ts
 
 type ElevenLabsWord = {
@@ -67,17 +70,24 @@ export async function POST(request: Request) {
       method: "POST",
       headers: { "xi-api-key": apiKey },
       body: upstream,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (e) {
+    if (timedOut(e)) {
+      console.error("transcribe: ElevenLabs took too long");
+      return fail(504, "ElevenLabs took too long to answer");
+    }
     console.error("transcribe: could not reach ElevenLabs");
-    return fail(502, "Could not reach ElevenLabs");
+    return fail(503, "Could not reach ElevenLabs"); // 503: the page tries again
   }
 
   if (!res.ok) {
     // ElevenLabs' error message helps with setup problems (bad key, bad field).
     const detail = (await res.text()).slice(0, 500);
     console.error(`transcribe: ElevenLabs returned ${res.status}`);
-    return fail(502, `ElevenLabs error ${res.status}: ${detail}`);
+    // Busy, or a hiccup on their side: 503, so the page tries again. A bad key or field won't fix itself.
+    const status = res.status === 429 || res.status >= 500 ? 503 : 502;
+    return fail(status, `ElevenLabs error ${res.status}: ${detail}`);
   }
 
   const data = (await res.json()) as { text?: string; words?: ElevenLabsWord[] };
