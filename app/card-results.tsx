@@ -4,17 +4,21 @@
 
 import type { ReactElement } from "react";
 import type { Language } from "@/lib/sentences";
-import { cardResult, cardWord, rightFirstTry, type CardRound } from "@/lib/word-card-round";
+import { cardResult, cardWord, newOrEarlier, rightFirstTry, type CardRound } from "@/lib/word-card-round";
 import { entryById, type CardDeck } from "@/lib/word-cards";
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function CardResults({
   round,
+  stop,
+  earlier,
   deck,
   language,
 }: {
   round: CardRound;
+  stop: number; // the stop of this round, counted from 0
+  earlier: CardRound[]; // the rounds of the stops before it, to tell where a word came back from
   deck: CardDeck | undefined;
   language: Language;
 }): ReactElement {
@@ -44,7 +48,7 @@ export function CardResults({
                   <td lang={language}>
                     <b>{cardWord(card, deck, language)}</b>
                   </td>
-                  <td>{card.isNew ? "New" : `Earlier (stop ${card.stop + 1})`}</td>
+                  <td>{newOrEarlier(card, stop, earlier)}</td>
                   <td>{entry ? (entry.kind === "picture" ? "Picture" : "Italian") : "–"}</td>
                   <td>{capital(cardResult(card))}</td>
                 </tr>

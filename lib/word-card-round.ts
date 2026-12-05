@@ -206,6 +206,24 @@ export function cardResult(card: CardShown): string {
   return card.wrongTaps.length === 0 ? "right first time" : `${card.wrongTaps.length + 1} tries`;
 }
 
+/**
+ * For the grown-ups' results: "New", or "Earlier (stop 2)" with the stop the word came back from, where it was
+ * last hard before this stop (`stop`, counted from 0). That is the stop saved on its card, unless the word was hard
+ * again at this stop: then its card has this stop's sentence and number, and the earlier rounds tell where it last
+ * came up. With no earlier stop to name, just "Earlier".
+ */
+export function newOrEarlier(card: CardShown, stop: number, earlier: CardRound[]): string {
+  if (card.isNew) return "New";
+  const from =
+    card.stop < stop
+      ? card.stop
+      : earlier
+          .flatMap((r) => [...r.cards, ...r.waiting])
+          .filter((c) => c.entryId === card.entryId)
+          .at(-1)?.stop;
+  return from === undefined ? "Earlier" : `Earlier (stop ${from + 1})`;
+}
+
 /** The word as the card showed it: the entry's word in the child's language, else the form she read. */
 export function cardWord(card: CardShown, deck: CardDeck | undefined, language: Language): string {
   return (deck && entryById(deck, card.entryId)?.display[language]) || card.word;

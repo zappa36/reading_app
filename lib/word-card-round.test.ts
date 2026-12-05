@@ -10,6 +10,7 @@ import {
   describeRound,
   dueWords,
   firstOpenCard,
+  newOrEarlier,
   practiceOrder,
   rightFirstTry,
   roundFinished,
@@ -240,6 +241,31 @@ test("describeRound: each card's word, new or earlier, picture or Italian, and h
   assert.equal(describeRound(r, withBerg, "en").cards.split(" | ")[0], "the mountain (new, picture, right first time)");
   const oneWrong = round([shown("a", 0, "missed")]);
   assert.deepEqual(describeRound(oneWrong, deck, "de"), { cards: "a (new, Italian, 2 tries)", rightFirstTry: "0 of 1" });
+});
+
+test("newOrEarlier: a word hard again at this stop names the stop it came back from, not this one", () => {
+  // "a" had its card at stop 1 and is hard again at stop 3 (stop 2 had other words).
+  const r1 = round([shown("a", 0, "right")]);
+  const r2 = round([shown("b", 1, "right")]);
+  const r3 = chooseRound({ deck, candidates: [cand("c", 2), cand("d", 2), cand("a", 2)], earlier: [r1, r2], now, random: () => 0 })!;
+  const a = r3.cards.find((c) => c.entryId === "a")!;
+  assert.equal(a.stop, 2); // its card shows the sentence from stop 3...
+  assert.equal(newOrEarlier(a, 2, [r1, r2]), "Earlier (stop 1)"); // ...but it came back from stop 1
+  // Hard again at stop 4 too: it came back from stop 3, the last stop where it came up.
+  const a4 = { ...shown("a", 3, "open"), isNew: false };
+  assert.equal(newOrEarlier(a4, 3, [r1, r2, answered(r3)]), "Earlier (stop 3)");
+  // A word that waited at stop 1 and is hard again at stop 2: it came back from stop 1.
+  const w1 = round([shown("e", 0, "right")], [cand("f", 0)]);
+  const w2 = chooseRound({ deck, candidates: [cand("a", 1), cand("b", 1), cand("f", 1)], earlier: [w1], now, random: () => 0 })!;
+  assert.equal(newOrEarlier(w2.cards[2], 1, [w1]), "Earlier (stop 1)");
+});
+
+test("newOrEarlier: new; an earlier word names the stop on its card; with no earlier stop to name, just Earlier", () => {
+  const r1 = round([shown("a", 0, "missed")]);
+  const r2 = chooseRound({ deck, candidates: [cand("b", 1)], earlier: [r1], now, random: () => 0 })!;
+  assert.deepEqual(r2.cards.map((c) => newOrEarlier(c, 1, [r1])), ["New", "Earlier (stop 1)"]);
+  assert.equal(newOrEarlier(r2.cards[1], 1, []), "Earlier (stop 1)"); // the stop saved on its card, whatever the earlier rounds say
+  assert.equal(newOrEarlier({ ...shown("a", 2, "open"), isNew: false }, 2, []), "Earlier"); // hard again here, not found before
 });
 
 test("describeRound: no round, or a card no longer in the deck", () => {

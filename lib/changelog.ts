@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-05T16:17:24Z",
+    title: "Results: the right stop for a word that came back",
+    details: [
+      "In the grown-ups' results, the \"New or earlier\" column says which stop a word came back from. For a word she had a card for before and that was hard for her again in this stop's reading, it named this stop instead. For example, at stop 3 \"der Fluss\" said \"Earlier (stop 3)\", though it came from stop 2. It now names the stop it came back from: \"Earlier (stop 2)\".",
+      "This also corrects the journeys you already have: nothing saved has changed, only how it is shown.",
+    ],
+  },
+  {
     time: "2026-12-05T16:03:07Z",
     title: "Word cards: long Italian words stay whole",
     details: [

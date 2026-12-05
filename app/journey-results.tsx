@@ -8,7 +8,7 @@ import { useState } from "react";
 import { toCsv } from "@/lib/compare";
 import { journeyById } from "@/lib/journeys";
 import { JOURNEY_CSV_HEADER, journeyCsvRows } from "@/lib/journey-csv";
-import { stopNote, stopPhase, stopStory, type JourneyRun } from "@/lib/journey-progress";
+import { earlierRounds, stopNote, stopPhase, stopStory, type JourneyRun } from "@/lib/journey-progress";
 import { analyseReading, fmt, understandingOf, UNDERSTOOD_SHORT } from "@/lib/reading-results";
 import { SETTINGS } from "@/lib/sentences";
 import { summariseVoice, type VoiceSummary } from "@/lib/voice-questions";
@@ -218,7 +218,15 @@ function StopResults({
         }
         before={note}
         workExtra={
-          stop.cards && <CardResults round={stop.cards} deck={deckFor(run.journeyId, run.version)} language={run.language} />
+          stop.cards && (
+            <CardResults
+              round={stop.cards}
+              stop={index}
+              earlier={earlierRounds(run, index)}
+              deck={deckFor(run.journeyId, run.version)}
+              language={run.language}
+            />
+          )
         }
       />
     </section>
