@@ -1911,6 +1911,7 @@ main.journey .story-map {
   text-align: center;
   box-shadow: var(--shadow);
   padding: clamp(18px, 4vw, 36px) clamp(12px, 3vw, 32px);
+  scroll-margin-top: 12px; /* when the next card scrolls back up, a little space above it */
 }
 .card-dots {
   list-style: none;
@@ -1985,7 +1986,12 @@ main.journey .story-map {
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: anywhere; /* only a last resort: the rules below keep every word whole */
+}
+@media (min-width: 601px) {
+  .card-choices.italian.long .card-choice {
+    font-size: calc(clamp(1.15rem, 3.6vw, 1.9rem) * 0.88);
+  }
 }
 .card-choice.right {
   border-color: #1f9d57;
@@ -2058,6 +2064,7 @@ main.journey .story-map {
 }
 .card-next {
   min-width: 200px;
+  scroll-margin-bottom: 16px; /* when the page scrolls down to it, a little space below it */
 }
 @media (max-width: 600px) {
   .card-word {
@@ -2077,5 +2084,14 @@ main.journey .story-map {
   .card-choices.italian .card-choice {
     border-width: 4px;
     border-radius: 18px;
+  }
+  /* On a phone the three Italian words go one under the other, so long words stay whole. */
+  .card-choices.italian {
+    grid-template-columns: 1fr;
+    max-width: 420px;
+  }
+  .card-choices.italian .card-choice {
+    min-height: 60px;
+    font-size: 1.35rem;
   }
 }

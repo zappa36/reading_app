@@ -10,6 +10,14 @@ export type Change = {
 
 export const CHANGES: Change[] = [
   {
+    time: "2026-12-05T16:03:07Z",
+    title: "Word cards: long Italian words stay whole",
+    details: [
+      "On the Italian cards, a long word like \"completamente\" or \"all'improvviso\" could be split in the middle, with the end of the word on the next line. Now every Italian word stays whole: on a phone the three Italian words go one under the other, and on a tablet or computer a card with a long word uses slightly smaller letters.",
+      "On a small phone, after she taps the right answer, the page now scrolls down by itself so that \"Super!\", the sentence and the \"Weiter\" button are on the screen. After \"Weiter\", if the next card starts above the screen, it scrolls back up to it. If the device is set to reduce motion, it jumps there without the smooth slide.",
+    ],
+  },
+  {
     time: "2026-12-04T22:24:26Z",
     title: "Word cards: fixes after the final check",
     details: [

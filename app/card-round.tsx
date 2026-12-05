@@ -5,7 +5,7 @@
 // fades; the right one turns green, the word is spoken, and its story sentence
 // appears. The parent saves every tap; this screen only shows the round it gets.
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isPictureId } from "@/lib/card-pictures";
 import { normalizeWord } from "@/lib/compare";
 import type { Language } from "@/lib/sentences";
@@ -63,6 +63,11 @@ function Sentence({ text, word }: { text: string; word: string }) {
   return <p className="card-sentence">{parts.map((part, i) => (i === bold ? <b key={i}>{part}</b> : part))}</p>;
 }
 
+/** Smooth scrolling, unless the device is set to reduce motion. */
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
 function Tick() {
   return (
     <span className="card-tick" aria-hidden="true">
@@ -100,9 +105,19 @@ export function CardRoundScreen({
   const [index, setIndex] = useState(() => firstOpenCard(round));
   const say = SAY[language];
   const card = round.cards[index];
+  const answered = !!card && card.answeredAt !== null;
+  // On a small screen: after the right tap, scroll down to the sentence and "Weiter" if they are below the
+  // screen; on the next card, scroll back up to its top if it starts above the screen.
+  const cardRef = useRef<HTMLElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if ((cardRef.current?.getBoundingClientRect().top ?? 0) < 0) cardRef.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
+  }, [index]);
+  useEffect(() => {
+    if (answered) nextRef.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+  }, [answered, index]);
   if (!card) return null;
   const entry = entryById(deck, card.entryId);
-  const answered = card.answeredAt !== null;
   const last = index === round.cards.length - 1;
 
   const tap = (choice: string) => {
@@ -119,7 +134,7 @@ export function CardRoundScreen({
 
   return (
     <>
-      <section className="card card-round" lang={language} aria-labelledby="card-word">
+      <section ref={cardRef} className="card card-round" lang={language} aria-labelledby="card-word">
         {round.cards.length > 1 && (
           <ol className="card-dots" aria-hidden="true">
             {round.cards.map((c, i) => (
@@ -149,7 +164,8 @@ export function CardRoundScreen({
           </div>
         )}
         {entry?.kind === "italian" && (
-          <div className="card-choices italian">
+          // "long": a word like "completamente" gets a slightly smaller font, so it isn't split in the middle.
+          <div className={card.choices.some((c) => c.split(/\s+/).some((w) => w.length >= 13)) ? "card-choices italian long" : "card-choices italian"}>
             {card.choices.map((choice) => (
               <button
                 key={choice}
@@ -177,7 +193,7 @@ export function CardRoundScreen({
                 </div>
               )}
               {card.sentence && <Sentence text={card.sentence} word={card.word} />}
-              <button className="record card-next" onClick={next}>
+              <button ref={nextRef} className="record card-next" onClick={next}>
                 {say.next}
               </button>
             </>
